@@ -548,3 +548,93 @@
 - [ ] Elegís un estilo que te represente y tu página sigue rápida, clara y AAA.
 - [ ] Revisión con vos.
 
+
+---
+
+## F12 · Estilos propios → ENTREGA 9 ([SPEC-custom-styles](../SPEC-custom-styles.md))
+
+- [ ] **Tarea 39a: El formato de un estilo propio** · S · Deps: 38d
+  - `src/domain/custom-style.ts`:
+    - esquema con Zod (base, nombre, 5 colores por modo, tipografía, forma y redondeo);
+    - derivación de los 12 tokens de DESIGN.md;
+    - `contrastReport` con el tono más cercano que cumple;
+    - `customStyleCss`.
+  - **Aceptación:**
+    - `contrastReport` da con los colores de las diez variantes lo mismo que `theme-tokens.test.ts`;
+    - el tono sugerido cumple de verdad;
+    - `customStyleCss` no emite nada fuera de `#rrggbb` y enteros, ni con entradas armadas para inyectar (`}`, `;`, `url(`, `</style>`).
+  - **Verificar:** `pnpm test`, cobertura de ramas ≥ 80 %.
+- [ ] **Tarea 39b: La base de los estilos propios** · M · Deps: 39a
+  - Migración:
+    - tabla `custom_styles` con RLS y grants por columna;
+    - `pages.custom_style_id` (`on delete set null`);
+    - trigger de dueño al asignar y trigger del tope de 20 con bloqueo;
+    - `public_page_v` con la base y los tokens, sin nombre ni autor.
+  - `pnpm db:types`.
+  - **Aceptación:**
+    - pgTAP: otra cuenta, una app de IA y una cuenta dada de baja no escriben;
+    - el tope resiste dos pedidos a la vez;
+    - no se asigna el estilo de otro;
+    - borrar deja la página en su base;
+    - `0031_write_guards` en verde y `pnpm db:advisors` sin avisos.
+  - **Verificar:** `pnpm db:reset && pnpm test:db && pnpm db:advisors`.
+- [ ] **Tarea 39c: La página pública con un estilo propio** · M · Deps: 39b
+  - El lector de la página pública trae los tokens.
+  - `PublicLayout` suma el bloque en línea con su hash en la CSP y `data-custom-style`.
+  - `effectiveAppearance` con la base.
+  - El seed le pone un estilo propio a `/miembro-demo`.
+  - **Aceptación:**
+    - la página muestra los colores del estilo en claro y en oscuro, con la pieza de su base;
+    - sin el estilo, se ve igual que hoy;
+    - Lighthouse dentro del presupuesto.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e` (página pública), `pnpm perf`.
+
+### ✅ Checkpoint F12a · Formato y página
+- [ ] Un estilo propio cargado por seed se ve en la página pública, rápido y sin CSS ajeno.
+- [ ] Revisión con vos antes de la parte del panel.
+
+- [ ] **Tarea 39d: "Mis estilos": ver y crear** · M · Deps: 39b
+  - Puerto y repositorio de Supabase, casos de uso de listar y crear (con id del cliente, idempotente) y las Actions.
+  - Panel → Estilos en la navegación: la lista con miniaturas y "Crear estilo" (nombre y base).
+  - **Aceptación:**
+    - crear desde una base deja un estilo con los valores de esa base;
+    - un doble clic no crea dos;
+    - el estilo 21 se rechaza con un mensaje claro.
+  - **Verificar:** `pnpm test`, `pnpm test:integration`, E2E nuevo `custom-styles.spec.ts`.
+- [ ] **Tarea 39e: Duplicar, renombrar y borrar** · S · Deps: 39d
+  - Borrar uno en uso pide confirmación y lista sus páginas. Esas páginas vuelven a la base y se purgan.
+  - **Aceptación:**
+    - borrar dos veces no da error;
+    - las páginas afectadas se ven con su base al instante.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e`.
+- [ ] **Tarea 39f: El editor de tokens** · M · Deps: 39d
+  - Isla `StyleEditor`:
+    - colores de Oscuro y Claro, con selector nativo y campo hex;
+    - aviso de contraste junto a cada color y "Usar el más cercano que cumple";
+    - tipografía, forma y redondeo.
+  - Vista previa con `?borrador&customStyle=…`, barra flotante, Descartar y atajos.
+  - Guardar exige la versión leída, recalcula `meets_aaa` y purga las páginas que lo usan.
+  - **Aceptación:**
+    - cada cambio se ve antes de guardar;
+    - un estilo con contraste bajo se guarda con aviso y queda marcado;
+    - editarlo cambia las páginas que lo usan;
+    - axe sin violaciones en el editor.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e`, tamaño de la isla.
+- [ ] **Tarea 39g: Usarlo en una página** · M · Deps: 39c, 39f
+  - Página → Estilo:
+    - fila "Mis estilos" antes de las familias, con "Crear estilo";
+    - elegir uno guarda `custom_style_id`, con vista previa en vivo;
+    - las opciones de forma y tipografía siguen a su base;
+    - volver a una variante lo quita.
+  - **Aceptación:** elegir, ver en la vista previa, guardar y verlo en la página pública, en el celular y en escritorio.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e` (apariencia, vista previa y estilos).
+- [ ] **Tarea 39h: Cierre** · S · Deps: 39g
+  - `get_page` del MCP informa el nombre del estilo propio.
+  - E2E completo: crear, editar, asignar, ver en público y borrar.
+  - Estado de la spec y README.
+  - **Aceptación:** los siete criterios de éxito de la spec, con la CI en verde.
+  - **Verificar:** CI completa y `pnpm perf`.
+
+### ✅ Checkpoint F12 · ENTREGA 9
+- [ ] Creás tu propio estilo desde el panel, lo ves antes de guardar y lo usás en tu página.
+- [ ] Revisión con vos antes de `ai-styles`.
