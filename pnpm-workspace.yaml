@@ -3,6 +3,9 @@ allowBuilds:
   workerd: true
 minimumReleaseAgeExclude:
   - prettier@3.9.10
+  # Parche de seguridad de cross-spawn (ver overrides). Excepción a la regla de
+  # dos semanas aprobada el 2026-12-06.
+  - cross-spawn@7.1.2
 overrides:
   # @dnd-kit/react (pre-1.0) pide sus paquetes internos con ^0.5.0: se fijan
   # todos en la versión auditada (procedencia firmada, más de dos semanas).
@@ -26,3 +29,15 @@ overrides:
   # MCP, lighthouse, language server). 3.1.9 auditada (diff limpio contra 3.1.8)
   # y con dos semanas cumplidas el 2026-11-02, como se acordó.
   fast-uri: 3.1.9
+  # Parche de seguridad (GHSA-ghv9-86vm-4v8m crítico, GHSA-m6qr-m48x-3xhh y
+  # GHSA-w3gc-668g-rf8f altos: inyección de comandos y argumentos en Windows).
+  # Llega por el SDK de MCP y por eslint; no corre en el Worker. 7.1.2 auditada
+  # (diff contra 7.0.6: solo parse, escape, readShebang y resolveCommand; sin
+  # scripts de instalación). Excepción a la regla de dos semanas aprobada el
+  # 2026-12-06 (publicada el 2026-11-29).
+  "cross-spawn@^7": 7.1.2
+  # Parche de seguridad (GHSA-37g9-w4hg-h9qr, agotamiento de memoria por pongs):
+  # solo herramientas de desarrollo (miniflare, wrangler, lighthouse). 8.23.0 y
+  # 7.5.14, del 2026-11-12: cumplen las dos semanas. Diff auditado.
+  "ws@^8": 8.23.0
+  "ws@^7": 7.5.14
