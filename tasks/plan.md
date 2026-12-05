@@ -76,3 +76,55 @@ El orden pone **lo más riesgoso primero dentro de cada fase**:
 ## Preguntas abiertas
 
 - Ninguna bloqueante. Las decisiones pendientes de cada spec ya están resueltas.
+
+---
+
+# Plan: Estilos propios V1 (F12 · ENTREGA 9)
+
+Spec: [SPEC-custom-styles.md](../SPEC-custom-styles.md), aprobada el 2026-12-05. Tareas en
+[todo.md](todo.md), sección F12.
+
+## Resumen
+
+Un estilo propio es una base (una de las diez variantes, con su pieza firma) más tokens (5 colores
+por modo, tipografía, forma y redondeo). Se crea y se edita en Panel → Estilos, vive en "Mis
+estilos" (hasta 20 por cuenta) y se aplica a cualquier página. El formato queda fijo para que la
+IA, compartir y la galería lo usen sin cambiarlo.
+
+## Decisiones de arquitectura
+
+- **El dominio decide todo:** esquema, derivación de los 12 tokens, contraste y CSS viven en
+  `src/domain/custom-style.ts`, sin dependencias. El cliente y el servidor validan con el mismo
+  esquema, y el servidor recalcula `meets_aaa`.
+- **El CSS lo arma Plektia:** `customStyleCss` solo serializa valores ya validados (`#rrggbb`,
+  enteros, enums). Va en línea con su hash en la CSP, como las variantes de hoy.
+- **La base aporta la pieza:** `pages.theme` sigue siendo la base; `pages.custom_style_id` suma los
+  tokens. Borrar el estilo deja la página en su base, sin migrar nada.
+- **Mismo esqueleto en el panel:** el editor reusa la vista previa con `?borrador`, la barra
+  flotante, Descartar, la hoja del celular y los atajos de la pantalla Página.
+- **Lo riesgoso primero:** el formato (inyección de CSS y contraste) y la base (RLS, tope y
+  concurrencia) van antes que la UI. La primera rebanada visible es una página pública con un
+  estilo propio cargado por seed.
+
+## Orden
+
+```
+39a dominio ─→ 39b base ─→ 39c página pública ─→ ✅ checkpoint
+                    └────→ 39d Mis estilos ─→ 39e mantener ─→ 39f editor ─→ 39g Página → Estilo ─→ 39h cierre ─→ ✅ checkpoint
+```
+
+39c y 39d dependen de 39b, pero no entre sí: se pueden hacer en cualquier orden.
+
+## Riesgos y mitigaciones
+
+| Riesgo | Impacto | Mitigación |
+|---|---|---|
+| Inyección de CSS desde los tokens | Alto | Esquema estricto, serializador propio, tests con entradas armadas para inyectar, y la CSP con hash como segunda barrera |
+| El bloque en línea pasa el presupuesto de LCP (le pasó al #118 y al #129) | Medio | Bloque mínimo (solo los tokens que cambian), medido con Lighthouse en 39c y antes de cada PR que toque la página pública |
+| El contraste del dominio no coincide con el del test actual | Medio | 39a prueba `contrastReport` contra los colores de las diez variantes y espera los mismos resultados que `theme-tokens.test.ts` |
+| Tope de 20 con pedidos simultáneos | Bajo | Trigger con `pg_advisory_xact_lock`, como `limit_top_links`, con test pgTAP de concurrencia |
+| La isla del editor crece mucho | Bajo | Selector de color nativo, sin dependencias. Tope de tamaño de isla como en el formulario de links |
+
+## Preguntas abiertas
+
+- Ninguna. Las dos preguntas de la spec se resolvieron al aprobarla.
