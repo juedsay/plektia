@@ -56,9 +56,17 @@ adelante): el CSS lo arma siempre el código de Plektia a partir de valores vali
 
 Así el editor tiene 10 controles en vez de 24, y la IA (entrega 2) produce solo 10 valores.
 
-**El CSS de un estilo propio** es un bloque `[data-custom-style="<id>"] { --color-…: …; }` por modo,
-armado por `customStyleCss(tokens)` con valores ya validados. Va en línea en la página, junto a la
-hoja de su base, con el hash en la CSP como ya se hace con las variantes (`insertStyleHash`). Ningún
+**El CSS de un estilo propio** lo arma `customStyleCss(id, tokens)` con valores ya validados, en
+tres bloques, cada uno con un selector propio de su modo:
+
+- `[data-theme][data-custom-style="<id>"]`: oscuro, más el redondeo;
+- `…[data-mode="light"]`: claro;
+- `@media (prefers-color-scheme: light) { …[data-mode="auto"] }`: automático en claro.
+
+Cada selector tiene más especificidad que el de la base para ese mismo modo (`[data-theme="x"]` y
+`[data-theme="x"][data-mode="light"]`), así que el estilo propio pisa a la base en los tres casos,
+sin depender del orden. Va en línea en la página, después de la hoja de su base, con el hash en la
+CSP como ya se hace con las variantes (`insertStyleHash`). Ningún
 texto del usuario llega al CSS: el nombre no se usa ahí, y los colores pasan por la expresión
 `^#[0-9a-f]{6}$` antes de serializarse.
 
