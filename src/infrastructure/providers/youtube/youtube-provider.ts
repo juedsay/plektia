@@ -119,7 +119,11 @@ export class YouTubeProvider implements FeaturedContentProvider, LiveStatusProvi
         if (items.error === "not_found") continue;
         return err(items.error);
       }
-      for (const item of items.value.items) candidates.set(item.contentDetails.videoId, channel);
+      // Solo directos públicos: uno no listado o privado no se muestra ni se
+      // consulta (su URL no puede terminar en la página pública).
+      for (const item of items.value.items) {
+        if (isPublic(item)) candidates.set(item.contentDetails.videoId, channel);
+      }
     }
 
     const ids = [...candidates.keys()];
@@ -128,7 +132,9 @@ export class YouTubeProvider implements FeaturedContentProvider, LiveStatusProvi
       if (!videos.ok) return videos;
       for (const video of videos.value) {
         const details = video.liveStreamingDetails;
+        // Se vuelve a mirar en el video: pudo dejar de ser público desde la playlist.
         const live =
+          (video.status?.privacyStatus ?? "public") === "public" &&
           video.snippet?.liveBroadcastContent === "live" &&
           details?.actualStartTime !== undefined &&
           details.actualEndTime === undefined;
