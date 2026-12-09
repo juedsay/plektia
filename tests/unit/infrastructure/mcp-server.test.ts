@@ -263,6 +263,17 @@ describe("servidor MCP", () => {
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain("menos de un minuto");
   });
+
+  it("'Comprobar ahora' avisa si YouTube o Twitch no respondió", async () => {
+    const { workspace } = workspaceWith(true);
+    const client = await connect({
+      ...workspace,
+      checkLive: () => Promise.resolve(err("provider_failed")),
+    });
+    const result = await client.callTool({ name: "check_live_now", arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("no respondió");
+  });
 });
 
 describe("Bearer de /mcp", () => {

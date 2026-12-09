@@ -11,7 +11,7 @@ const summary: LiveRefreshSummary = {
   failed: {},
 };
 
-function setup(allowed: boolean, configured = true) {
+function setup(allowed: boolean, configured = true, answer: LiveRefreshSummary = summary) {
   const limited: string[] = [];
   const refreshed: string[] = [];
   const run = checkNow({
@@ -24,7 +24,7 @@ function setup(allowed: boolean, configured = true) {
     refresh: configured
       ? (ownerId) => {
           refreshed.push(ownerId);
-          return Promise.resolve(summary);
+          return Promise.resolve(answer);
         }
       : null,
   });
@@ -49,5 +49,14 @@ describe("checkNow", () => {
     const { run, limited } = setup(true, false);
     expect(await run("cuenta-1")).toEqual({ ok: false, error: "unavailable" });
     expect(limited).toEqual([]);
+  });
+
+  it("si un proveedor no respondió, no se informa como revisado", async () => {
+    const { run } = setup(true, true, {
+      ...summary,
+      checked: 1,
+      failed: { youtube: "unavailable" },
+    });
+    expect(await run("cuenta-1")).toEqual({ ok: false, error: "provider_failed" });
   });
 });

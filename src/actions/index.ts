@@ -347,7 +347,9 @@ export const server = {
           message:
             checked.error === "rate_limited"
               ? "Ya lo pediste hace menos de un minuto. Probá de nuevo en un rato."
-              : "La revisión en vivo todavía no está configurada.",
+              : checked.error === "provider_failed"
+                ? "YouTube o Twitch no respondió y no pudimos revisar todos tus canales. Probá de nuevo en un rato."
+                : "La revisión en vivo todavía no está configurada.",
           fields: {},
           values: {},
         };

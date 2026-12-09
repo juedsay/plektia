@@ -104,7 +104,9 @@ export function registerMediaTools(server: McpServer, workspace: McpWorkspace): 
       return failure(
         checked.error === "rate_limited"
           ? "Ya se pidió hace menos de un minuto. Probá de nuevo en un rato."
-          : "La revisión en vivo todavía no está configurada.",
+          : checked.error === "provider_failed"
+            ? "YouTube o Twitch no respondió y no se pudieron revisar todos los canales. Probá de nuevo en un rato."
+            : "La revisión en vivo todavía no está configurada.",
       );
     },
   );
