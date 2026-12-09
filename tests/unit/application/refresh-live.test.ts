@@ -271,4 +271,24 @@ describe("refreshLive", () => {
       expect(summary.deferred).toBe(0);
     });
   });
+
+  it("dos links del mismo canal (@handle y /channel/UC…) se consultan una vez y se guardan los dos", async () => {
+    const channel = "UCmismocanalmismocanal01";
+    const youtube = new FakeProvider(new Set([channel]));
+    const { store, cache, refresh } = setup(
+      [
+        target("youtube", "@mismo", { channelId: channel }),
+        target("youtube", channel, { channelId: channel }),
+      ],
+      { youtube },
+    );
+    const summary = await refresh();
+    expect(youtube.batches).toEqual([[channel]]);
+    expect(store.saved.get("youtube:@mismo")?.isLive).toBe(true);
+    expect(store.saved.get(`youtube:${channel}`)?.isLive).toBe(true);
+    expect(cache.purged).toEqual(
+      expect.arrayContaining(["profile:pagina-mismo", `profile:pagina-${channel}`]),
+    );
+    expect(summary.checked).toBe(1);
+  });
 });

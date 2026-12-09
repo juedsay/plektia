@@ -71,16 +71,18 @@ async function run(deps: Deps, now: Date, ownerId?: string): Promise<LiveRefresh
   let checked = 0;
   let deferred = 0;
 
-  // La clave con que se consulta a cada proveedor → el handle del link. Si
-  // resolver un `@handle` nuevo falla, se dejan de resolver los demás en esta
-  // corrida, pero los canales ya resueltos se revisan igual.
-  const keys = new Map<LiveProvider, Map<string, string>>();
+  // La clave con que se consulta a cada proveedor → los handles de los links.
+  // Varios links pueden ser el mismo canal (`@handle` y `/channel/UC…`): se
+  // consulta una vez y se guarda en todos. Si resolver un `@handle` nuevo falla,
+  // se dejan de resolver los demás en esta corrida, pero los canales ya
+  // resueltos se revisan igual.
+  const keys = new Map<LiveProvider, Map<string, string[]>>();
   const resolution: { error: ProviderError | null } = { error: null };
   for (const target of targets) {
     const key = await keyFor(target, deps, now, resolution);
     if (key === null) continue;
-    const byKey = keys.get(target.provider) ?? new Map<string, string>();
-    byKey.set(key, target.handle);
+    const byKey = keys.get(target.provider) ?? new Map<string, string[]>();
+    byKey.set(key, [...(byKey.get(key) ?? []), target.handle]);
     keys.set(target.provider, byKey);
   }
 
@@ -104,11 +106,13 @@ async function run(deps: Deps, now: Date, ownerId?: string): Promise<LiveRefresh
       failed[provider] = result.error;
       continue;
     }
-    for (const [key, handle] of byKey) {
+    for (const [key, handles] of byKey) {
       const state = result.value.get(key);
       if (!state) continue;
       checked++;
-      for (const page of await store.saveLive(provider, handle, state)) toPurge.add(page);
+      for (const handle of handles) {
+        for (const page of await store.saveLive(provider, handle, state)) toPurge.add(page);
+      }
     }
   }
 
