@@ -9,7 +9,8 @@ import { socialProfileFor } from "@/ui/view/social-profile";
 /**
  * Línea secundaria de un link: la descripción; si no hay, el "@usuario" de un
  * perfil en una red social; y si tampoco, su dirección en corto. Un artículo o
- * un video lo dicen adelante ("Artículo · medium.com/…", SPEC-link-form 7b).
+ * un video lo dicen adelante ("Artículo · medium.com/…", SPEC-link-form 7b),
+ * también si es un perfil marcado así a mano ("Video · @usuario").
  */
 export function linkMeta(
   link: Pick<PublicLink, "description" | "url"> & { readonly kind?: LinkKind | null },
@@ -18,7 +19,8 @@ export function linkMeta(
   const prefix = kind === "article" || kind === "video" ? `${KIND_NAMES[kind]} · ` : "";
   if (link.description) return `${prefix}${link.description}`;
   const username = socialProfileFor(link.url)?.username;
-  return username ? `@${username}` : `${prefix}${shortUrl(link.url)}`;
+  // Un perfil marcado a mano como artículo o video también lo dice adelante.
+  return `${prefix}${username ? `@${username}` : shortUrl(link.url)}`;
 }
 
 /** `https://www.youtube.com/@juedsay/` → `youtube.com/@juedsay`; `mailto:a@b.c` → `a@b.c`. */

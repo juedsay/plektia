@@ -15,6 +15,9 @@ describe("detectLinkKind", () => {
     ["https://www.tiktok.com/@juedsay/video/7312345678", "video"],
     ["https://www.instagram.com/reel/Cx12345", "video"],
     ["https://www.twitch.tv/videos/123456", "video"],
+    ["https://www.twitch.tv/juedsay/clip/AbcDef", "video"],
+    ["https://clips.twitch.tv/AwkwardHelplessSalamander", "video"],
+    ["https://clips.twitch.tv/", "site"],
     ["https://medium.com/@juedsay/como-testeo-rls", "article"],
     ["https://juedsay.substack.com/p/novedades", "article"],
     ["https://dev.to/juedsay/testing-rls-with-pgtap-1abc", "article"],
@@ -50,6 +53,15 @@ describe("linkMeta con el tipo", () => {
     expect(linkMeta({ url: "https://youtu.be/abc", description: "Mi charla", kind: null })).toBe(
       "Video · Mi charla",
     );
+  });
+
+  it("un perfil marcado a mano como video o artículo lo dice adelante del @usuario", () => {
+    expect(
+      linkMeta({ url: "https://www.instagram.com/juedsay", description: null, kind: "video" }),
+    ).toBe("Video · @juedsay");
+    expect(
+      linkMeta({ url: "https://www.linkedin.com/in/juedsay", description: null, kind: "article" }),
+    ).toBe("Artículo · @juedsay");
   });
 
   it("un perfil o un sitio, como siempre", () => {
