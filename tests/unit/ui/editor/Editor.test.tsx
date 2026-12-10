@@ -406,6 +406,32 @@ describe("Editor · agregar", () => {
     expect(screen.getByLabelText("Título")).toHaveProperty("value", "Mi nota");
   });
 
+  it("si la URL cambia mientras se trae la vista previa, la respuesta se descarta", async () => {
+    const { api, user } = setup({ sections: [], links: [] });
+    let release: () => void = () => undefined;
+    const answer = api.preview;
+    api.fetchPreview = (url: string) => {
+      api.previewed.push(url);
+      return new Promise((resolve) => {
+        release = () => {
+          resolve(answer);
+        };
+      });
+    };
+    await user.type(screen.getByLabelText("URL"), "https://medium.com/@juedsay/como-testeo-rls");
+    await user.click(screen.getByRole("button", { name: "Traer vista previa" }));
+    // Mientras tanto, el dueño la cambia por otro artículo.
+    await user.type(screen.getByLabelText("URL"), "-con-pgtap");
+    release();
+
+    expect(
+      await screen.findByText("La dirección cambió: volvé a traer la vista previa."),
+    ).toBeTruthy();
+    // Lo del artículo anterior no se aplicó.
+    expect(screen.getByLabelText("Título")).not.toHaveProperty("value", "Cómo testeo RLS");
+    expect(screen.getByLabelText("Descripción")).toHaveProperty("value", "");
+  });
+
   it("un sitio que no es artículo no ofrece la vista previa", async () => {
     const { user } = setup({ sections: [], links: [] });
     await user.type(screen.getByLabelText("URL"), "https://plektia.app/");
