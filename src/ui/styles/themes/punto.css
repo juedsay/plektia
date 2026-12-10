@@ -265,6 +265,24 @@
   border-radius: var(--radius-md);
 }
 
+/* Un destacado en vivo también se tiñe entero (y sus dos costuras, en la
+   tinta). Va después de la regla del destacado y con .highlights para ganarle
+   (aquella pesa por .port.is-highlighted). */
+[data-theme="punto"] .highlights .highlight-card.is-live {
+  border-color: var(--color-live);
+  background: var(--color-live);
+  color: var(--color-live-ink);
+}
+
+[data-theme="punto"] .highlights .highlight-card.is-live::before,
+[data-theme="punto"] .highlights .highlight-card.is-live::after {
+  border-color: var(--color-live-ink);
+}
+
+[data-theme="punto"] .highlights .highlight-card.is-live :is(.port-meta, .live-label, .go) {
+  color: var(--color-live-ink);
+}
+
 /* ── Miniatura del panel: una hilera, un retazo cosido y uno teñido ────── */
 [data-theme="punto"].theme-sample .theme-sample-row {
   position: relative;
