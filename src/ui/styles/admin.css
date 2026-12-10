@@ -947,6 +947,12 @@
   letter-spacing: -0.01em;
 }
 
+/* Solo agrupa para deshabilitar los campos mientras se guarda: sus hijos
+   siguen en la grilla de .add-link. */
+.add-link-body {
+  display: contents;
+}
+
 .add-link-fields {
   display: grid;
   gap: var(--space-4);

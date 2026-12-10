@@ -42,7 +42,7 @@ const created: Link = {
 };
 
 describe("Agregar un artículo con imagen", () => {
-  it("el formulario queda bloqueado hasta que se guarda la imagen: otro clic no duplica", async () => {
+  it("el formulario queda bloqueado hasta que se guarda la imagen: otro clic no duplica ni se pierde lo escrito", async () => {
     const creates: unknown[] = [];
     let releaseImage: () => void = () => undefined;
     const api = {
@@ -79,12 +79,15 @@ describe("Agregar un artículo con imagen", () => {
     expect(button).toHaveProperty("disabled", true);
     await user.click(button);
     expect(creates).toHaveLength(1);
+    // Los campos tampoco se tocan: al terminar se limpian y lo escrito se perdería.
+    expect(screen.getByLabelText("URL").matches(":disabled")).toBe(true);
 
     releaseImage();
     await waitFor(() => {
       expect(onCreated).toHaveBeenCalledWith({ ...created, version: 2 });
     });
     expect(screen.getByRole("button", { name: "Agregar link" })).toHaveProperty("disabled", false);
+    expect(screen.getByLabelText("URL").matches(":disabled")).toBe(false);
     expect(creates).toHaveLength(1);
   });
 });
