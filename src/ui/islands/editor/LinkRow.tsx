@@ -98,6 +98,12 @@ export function LinkRow({
   const pendingSave = () => saveAgain.current;
   /** El guardado en curso: "Borrar" lo espera para borrar con la versión nueva. */
   const runningSave = useRef<Promise<void> | null>(null);
+  /**
+   * El último de los otros cambios (dónde se ve, destacar, ocultar, imagen):
+   * van en fila con el guardado de los campos, así cada uno sale con la versión
+   * que devolvió el anterior y no da conflicto.
+   */
+  const runningChange = useRef<Promise<void> | null>(null);
   /** Se pidió borrar: lo que termine de guardarse no ofrece su propio "Deshacer". */
   const deleting = useRef(false);
 
@@ -187,6 +193,9 @@ export function LinkRow({
   /** Guarda lo pendiente de a un pedido por vez, hasta que no quede nada. */
   const saveInOrder = async () => {
     try {
+      // Solo si hay uno en curso: esperar de más deja ver el "ocupado" un
+      // instante y el clic que sacó el foco caería en un control deshabilitado.
+      if (runningChange.current) await runningChange.current;
       do {
         saveAgain.current = false;
         const base = latestLink.current;
@@ -209,74 +218,92 @@ export function LinkRow({
     }
   };
 
+  /** Corre un cambio después del guardado y del cambio en curso, de a uno. */
+  const afterPending = (change: () => Promise<void>): Promise<void> => {
+    const previous = Promise.all([runningSave.current, runningChange.current]);
+    const next = previous.then(change);
+    runningChange.current = next;
+    void next.finally(() => {
+      if (runningChange.current === next) runningChange.current = null;
+    });
+    return next;
+  };
+
   const requestDelete = async () => {
     deleting.current = true;
     // Si salir del campo disparó un guardado, se espera: el borrado sale con la
     // versión que devuelva (si no, daría conflicto y volvería un link viejo).
     await runningSave.current;
+    await runningChange.current;
     onDelete(latestLink.current);
   };
 
-  const toggleVisibility = async () => {
-    const base = latestLink.current;
-    setBusy(true);
-    const result = await api
-      .setVisibility({ id: base.id, version: base.version }, !base.visible)
-      .catch(() => UNREACHABLE);
-    setBusy(false);
-    if (result.ok) {
-      acceptUndoable(base, result.value, `${base.title}: ${base.visible ? "oculto" : "visible"}`);
-    } else setFailure(result);
-  };
+  const toggleVisibility = () =>
+    afterPending(async () => {
+      const base = latestLink.current;
+      setBusy(true);
+      const result = await api
+        .setVisibility({ id: base.id, version: base.version }, !base.visible)
+        .catch(() => UNREACHABLE);
+      setBusy(false);
+      if (result.ok) {
+        acceptUndoable(base, result.value, `${base.title}: ${base.visible ? "oculto" : "visible"}`);
+      } else setFailure(result);
+    });
 
   /**
    * Dónde se ve y si se destaca (36d y 36e): se guarda al elegir, con
-   * "Deshacer". Elegir lo que ya tiene no llama al servidor.
+   * "Deshacer". Elegir lo que ya tiene no llama al servidor. Estas opciones no
+   * se deshabilitan mientras se guarda: el clic que saca el foco de un campo se
+   * perdería. Van en fila y, como miran lo guardado al salir, elegir dos veces
+   * lo mismo no hace nada.
    */
-  const choosePresentation = async (
+  const choosePresentation = (
     changes: Pick<LinkChanges, "placement" | "highlight" | "kind">,
     label: string,
-  ) => {
-    const base = latestLink.current;
-    const unchanged = (Object.keys(changes) as (keyof typeof changes)[]).every(
-      (key) => base[key] === changes[key],
-    );
-    if (unchanged) return;
-    setBusy(true);
-    const result = await api
-      .update({ id: base.id, version: base.version }, changes)
-      .catch(() => UNREACHABLE);
-    setBusy(false);
-    if (result.ok) {
-      acceptUndoable(base, result.value, `${base.title}: ${label.toLowerCase()}`);
-    } else if ("highlight" in changes && result.message === LIMIT_MESSAGE) {
-      setFailure({ ...result, message: TOP_LIMIT_MESSAGE });
-    } else setFailure(result);
-  };
+  ) =>
+    afterPending(async () => {
+      const base = latestLink.current;
+      const unchanged = (Object.keys(changes) as (keyof typeof changes)[]).every(
+        (key) => base[key] === changes[key],
+      );
+      if (unchanged) return;
+      setBusy(true);
+      const result = await api
+        .update({ id: base.id, version: base.version }, changes)
+        .catch(() => UNREACHABLE);
+      setBusy(false);
+      if (result.ok) {
+        acceptUndoable(base, result.value, `${base.title}: ${label.toLowerCase()}`);
+      } else if ("highlight" in changes && result.message === LIMIT_MESSAGE) {
+        setFailure({ ...result, message: TOP_LIMIT_MESSAGE });
+      } else setFailure(result);
+    });
 
   /** Guarda la imagen de la vista previa, después del guardado de texto en curso. */
-  const savePreviewImage = async (image: Blob) => {
-    await runningSave.current;
-    const base = latestLink.current;
-    setBusy(true);
-    const result = await api
-      .setPreviewImage({ id: base.id, version: base.version }, image)
-      .catch(() => UNREACHABLE);
-    setBusy(false);
-    if (result.ok) accept(result.value, `${base.title}: imagen guardada`);
-    else setFailure(result);
-  };
+  const savePreviewImage = (image: Blob) =>
+    afterPending(async () => {
+      const base = latestLink.current;
+      setBusy(true);
+      const result = await api
+        .setPreviewImage({ id: base.id, version: base.version }, image)
+        .catch(() => UNREACHABLE);
+      setBusy(false);
+      if (result.ok) accept(result.value, `${base.title}: imagen guardada`);
+      else setFailure(result);
+    });
 
-  const removePreviewImage = async () => {
-    const base = latestLink.current;
-    setBusy(true);
-    const result = await api
-      .removePreviewImage({ id: base.id, version: base.version })
-      .catch(() => UNREACHABLE);
-    setBusy(false);
-    if (result.ok) accept(result.value, `${base.title}: imagen sacada`);
-    else setFailure(result);
-  };
+  const removePreviewImage = () =>
+    afterPending(async () => {
+      const base = latestLink.current;
+      setBusy(true);
+      const result = await api
+        .removePreviewImage({ id: base.id, version: base.version })
+        .catch(() => UNREACHABLE);
+      setBusy(false);
+      if (result.ok) accept(result.value, `${base.title}: imagen sacada`);
+      else setFailure(result);
+    });
 
   const reload = async () => {
     await onReload();
@@ -481,7 +508,6 @@ export function LinkRow({
               label={`Tipo de ${link.title}`}
               url={link.url}
               value={link.kind}
-              disabled={busy}
               onChange={(kind) =>
                 void choosePresentation(
                   { kind },
@@ -509,7 +535,6 @@ export function LinkRow({
                     name={`${idPrefix}-placement`}
                     value={placement}
                     checked={link.placement === placement}
-                    disabled={busy}
                     onChange={() =>
                       void choosePresentation({ placement }, PLACEMENT_NAMES[placement])
                     }
@@ -531,7 +556,6 @@ export function LinkRow({
                     name={`${idPrefix}-highlight`}
                     value={highlight}
                     checked={link.highlight === highlight}
-                    disabled={busy}
                     onChange={() =>
                       void choosePresentation({ highlight }, HIGHLIGHT_NAMES[highlight])
                     }

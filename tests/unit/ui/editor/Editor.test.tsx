@@ -767,6 +767,41 @@ describe("Editor · dónde se ve", () => {
     expect(screen.getByRole("radio", { name: /^Como ícono/ })).toHaveProperty("checked", true);
   });
 
+  it("elegir dónde se ve justo después de escribir espera el guardado: no da conflicto", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    // El servidor responde el primer guardado recién cuando el test lo libera.
+    let releaseSave: () => void = () => undefined;
+    const saveNow = api.update.bind(api);
+    let held = false;
+    api.update = (target, changes) => {
+      if (held) return saveNow(target, changes);
+      held = true;
+      return new Promise((resolve) => {
+        releaseSave = () => {
+          void saveNow(target, changes).then(resolve);
+        };
+      });
+    };
+
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.type(document.activeElement as HTMLElement, " TV");
+    // Elegir la ubicación saca el foco del título: arranca el guardado del texto.
+    await user.click(screen.getByRole("radio", { name: /^Como ícono/ }));
+    releaseSave();
+
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Twitch TV: como ícono");
+    });
+    expect(api.updates.map((update) => [update.version, update.changes])).toEqual([
+      [1, { title: "Twitch TV" }],
+      [2, { placement: "icon" }],
+    ]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("destaca un link arriba de todo, lo marca y lo anuncia", async () => {
     const { api, user } = setup({
       sections: [REDES],
