@@ -104,6 +104,12 @@ export function LinkRow({
    * que devolvió el anterior y no da conflicto.
    */
   const runningChange = useRef<Promise<void> | null>(null);
+  /**
+   * Lo escrito en los campos no se pudo guardar (un error de validación o un
+   * conflicto): un cambio en fila que sí se guarda no esconde ese error, porque
+   * lo inválido sigue en el formulario.
+   */
+  const fieldSaveFailed = useRef(false);
   /** Se pidió borrar: lo que termine de guardarse no ofrece su propio "Deshacer". */
   const deleting = useRef(false);
 
@@ -150,7 +156,7 @@ export function LinkRow({
   /** Toma un resultado bueno: el link nuevo es la base del próximo guardado. */
   const accept = (saved: Link, message: string) => {
     latestLink.current = saved;
-    setFailure(null);
+    if (!fieldSaveFailed.current) setFailure(null);
     onSaved(saved);
     announce(message);
   };
@@ -200,14 +206,20 @@ export function LinkRow({
         saveAgain.current = false;
         const base = latestLink.current;
         const changes = changedFields(base, latestDraft.current);
-        if (Object.keys(changes).length === 0) break;
+        if (Object.keys(changes).length === 0) {
+          // Lo escrito ya es lo guardado: no queda un error de campo pendiente.
+          fieldSaveFailed.current = false;
+          break;
+        }
         const result = await api
           .update({ id: base.id, version: base.version }, changes)
           .catch(() => UNREACHABLE);
         if (!result.ok) {
+          fieldSaveFailed.current = true;
           setFailure(result);
           break;
         }
+        fieldSaveFailed.current = false;
         acceptUndoable(base, result.value, "Guardado");
         // Se lee de nuevo: otro campo pudo pedir guardar mientras se esperaba.
       } while (pendingSave());
@@ -307,6 +319,7 @@ export function LinkRow({
 
   const reload = async () => {
     await onReload();
+    fieldSaveFailed.current = false;
     setFailure(null);
     setEditing(false);
     editButton.current?.focus();

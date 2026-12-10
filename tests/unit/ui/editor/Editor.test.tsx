@@ -802,6 +802,43 @@ describe("Editor · dónde se ve", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("si el guardado en curso da un error de campo, el cambio en fila no lo esconde", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    let releaseSave: () => void = () => undefined;
+    const saveNow = api.update.bind(api);
+    let held = false;
+    api.update = (target, changes) => {
+      if (held) return saveNow(target, changes);
+      held = true;
+      return new Promise((resolve) => {
+        releaseSave = () => {
+          void saveNow(target, changes).then(resolve);
+        };
+      });
+    };
+
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.type(document.activeElement as HTMLElement, " TV");
+    await user.click(screen.getByRole("radio", { name: /^Como ícono/ }));
+    api.nextFailure = {
+      ok: false,
+      message: "Revisá los campos marcados.",
+      fields: { title: "El título es muy largo." },
+      values: {},
+    };
+    releaseSave();
+
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Twitch: como ícono");
+    });
+    // El título sigue marcado: lo escrito no se guardó y hay que corregirlo.
+    expect(screen.getByText("El título es muy largo.")).toBeTruthy();
+    expect(document.querySelector('[data-link-id="twitch"] [aria-invalid="true"]')).not.toBeNull();
+  });
+
   it("destaca un link arriba de todo, lo marca y lo anuncia", async () => {
     const { api, user } = setup({
       sections: [REDES],
