@@ -406,6 +406,32 @@ describe("Editor · agregar", () => {
     expect(screen.getByLabelText("Título")).toHaveProperty("value", "Mi nota");
   });
 
+  it("si la URL cambia mientras se trae la vista previa, la respuesta se descarta", async () => {
+    const { api, user } = setup({ sections: [], links: [] });
+    let release: () => void = () => undefined;
+    const answer = api.preview;
+    api.fetchPreview = (url: string) => {
+      api.previewed.push(url);
+      return new Promise((resolve) => {
+        release = () => {
+          resolve(answer);
+        };
+      });
+    };
+    await user.type(screen.getByLabelText("URL"), "https://medium.com/@juedsay/como-testeo-rls");
+    await user.click(screen.getByRole("button", { name: "Traer vista previa" }));
+    // Mientras tanto, el dueño la cambia por otro artículo.
+    await user.type(screen.getByLabelText("URL"), "-con-pgtap");
+    release();
+
+    expect(
+      await screen.findByText("La dirección cambió: volvé a traer la vista previa."),
+    ).toBeTruthy();
+    // Lo del artículo anterior no se aplicó.
+    expect(screen.getByLabelText("Título")).not.toHaveProperty("value", "Cómo testeo RLS");
+    expect(screen.getByLabelText("Descripción")).toHaveProperty("value", "");
+  });
+
   it("un sitio que no es artículo no ofrece la vista previa", async () => {
     const { user } = setup({ sections: [], links: [] });
     await user.type(screen.getByLabelText("URL"), "https://plektia.app/");
@@ -426,6 +452,43 @@ describe("Editor · agregar", () => {
         description: "Con pgTAP, paso a paso",
       });
     });
+  });
+
+  it("al editar, si la URL cambia mientras llega la imagen, no se guarda lo del artículo anterior", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("nota", { title: "Nota", url: "https://medium.com/@juedsay/una-nota" })],
+    });
+    api.preview = {
+      ok: true,
+      value: {
+        title: "Cómo testeo RLS",
+        description: "Con pgTAP, paso a paso",
+        imageUrl: "https://medium.com/imagen.png",
+      } as { title: string; description: string },
+    };
+    // La imagen tarda: responde cuando el test la libera.
+    let releaseImage: () => void = () => undefined;
+    api.fetchPreviewImage = () =>
+      new Promise((resolve) => {
+        releaseImage = () => {
+          resolve({ ok: false, message: "sin imagen", fields: {}, values: {} });
+        };
+      });
+
+    await user.click(screen.getByRole("button", { name: "Editar Nota" }));
+    await user.click(screen.getByRole("button", { name: "Traer vista previa de Nota" }));
+    const urlField = document.querySelector<HTMLInputElement>(
+      '[data-link-id="nota"] input[type="url"]',
+    );
+    if (!urlField) throw new Error("falta el campo URL");
+    await user.type(urlField, "-otra");
+    releaseImage();
+
+    expect(
+      await screen.findByText("La dirección cambió: volvé a traer la vista previa."),
+    ).toBeTruthy();
+    expect(api.updates.some((update) => update.changes.title === "Cómo testeo RLS")).toBe(false);
   });
 
   it("con una red, alcanza el usuario: arma la URL, la muestra y recuerda la red", async () => {
