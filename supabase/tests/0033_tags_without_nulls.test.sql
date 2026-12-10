@@ -1,9 +1,9 @@
--- Una etiqueta NULL no se guarda por ningún camino: ni directo desde el panel
+-- Una etiqueta NULL (o un array de varias dimensiones) no se guarda por ningún camino: ni directo desde el panel
 -- ni por las funciones `mcp_*` de una app de IA.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(4);
+select plan(5);
 
 create function pg_temp.login(uid uuid, client_id text default null)
 returns void language sql as $$
@@ -26,6 +26,10 @@ select throws_ok(
   $$ update public.links set tags = array[null, 'musica']::text[]
      where id = 'c3300000-0000-4000-8000-000000000001' $$,
   '23514', null, 'el panel no guarda una etiqueta NULL');
+select throws_ok(
+  $$ update public.links set tags = array[['musica']]
+     where id = 'c3300000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'tampoco un array de varias dimensiones');
 select lives_ok(
   $$ update public.links set tags = array['musica']
      where id = 'c3300000-0000-4000-8000-000000000001' $$,
