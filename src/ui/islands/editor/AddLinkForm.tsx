@@ -90,16 +90,18 @@ export function AddLinkForm({ api, sections, onCreated }: Props) {
         ...(isArticle && description.trim() !== "" ? { description } : {}),
       })
       .catch(() => UNREACHABLE);
-    inFlight.current = false;
-    setSaving(false);
     if (!result.ok) {
+      inFlight.current = false;
+      setSaving(false);
       setMessage(result.message);
       setFieldErrors(result.fields);
       return;
     }
     requestId.current = crypto.randomUUID();
     // La imagen va en un segundo pedido, con el link ya creado. Si falla, el link
-    // queda igual (sin imagen) y se avisa.
+    // queda igual (sin imagen) y se avisa. Mientras sube, el formulario sigue
+    // bloqueado: con los mismos datos y un id de pedido nuevo, otro clic crearía
+    // el link dos veces.
     let created = result.value;
     let imageFailed = false;
     if (isArticle && previewImage) {
@@ -109,6 +111,8 @@ export function AddLinkForm({ api, sections, onCreated }: Props) {
       if (withImage.ok) created = withImage.value;
       else imageFailed = true;
     }
+    inFlight.current = false;
+    setSaving(false);
     onCreated(created);
     // La red elegida queda, para cargar otra del mismo tipo.
     setUrl("");
