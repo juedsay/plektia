@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { type PreviewCandidate, reencodePreviewImage } from "@/ui/view/preview-image";
 
@@ -6,7 +6,8 @@ import { type EditorApi, type PreviewSuggestion, UNREACHABLE } from "./editor-ap
 
 // "Traer vista previa" (SPEC-link-form, 7c): solo cuando el dueño lo pide.
 // Propone el título y la descripción del artículo y, si tiene imagen, la trae,
-// la re-codifica acá y la ofrece. No guarda nada por sí solo.
+// la re-codifica acá y la ofrece. No guarda nada por sí solo. Si la URL cambia
+// mientras se espera, la respuesta es de otro artículo y se descarta.
 interface Props {
   readonly api: EditorApi;
   readonly url: string;
@@ -17,43 +18,59 @@ interface Props {
   readonly label?: string;
 }
 
+const URL_CHANGED = "La dirección cambió: volvé a traer la vista previa.";
+
 export function PreviewButton({ api, url, onSuggestion, onImage, label }: Props) {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<{ text: string; failed: boolean } | null>(null);
+  // La URL de ahora, para comparar cuando vuelve la respuesta.
+  const currentUrl = useRef(url);
+  currentUrl.current = url;
 
   const bring = async () => {
     if (loading) return;
     setLoading(true);
     setStatus(null);
-    const result = await api.fetchPreview(url.trim()).catch(() => UNREACHABLE);
+    const requested = url.trim();
+    const stillCurrent = () => currentUrl.current.trim() === requested;
+    const result = await api.fetchPreview(requested).catch(() => UNREACHABLE);
+    if (!stillCurrent()) {
+      setLoading(false);
+      setStatus({ text: URL_CHANGED, failed: true });
+      return;
+    }
     if (!result.ok) {
       setLoading(false);
       setStatus({ text: result.message, failed: true });
       return;
     }
-    onSuggestion(result.value);
-    const withImage =
-      onImage && result.value.imageUrl ? await bringImage(result.value.imageUrl) : null;
+    // Primero se trae todo y recién al final se aplica: en la edición de un link,
+    // aplicar la sugerencia ya la guarda, así que no puede salir antes de saber
+    // si la URL sigue siendo la misma.
+    const image = onImage && result.value.imageUrl ? await bringImage(result.value.imageUrl) : null;
     setLoading(false);
+    if (!stillCurrent()) {
+      setStatus({ text: URL_CHANGED, failed: true });
+      return;
+    }
+    onSuggestion(result.value);
+    if (image) onImage?.(image);
     setStatus({
       text:
-        withImage === false
+        image === false
           ? "Listo: revisá el título y la descripción. La imagen no se pudo usar."
-          : withImage
+          : image
             ? "Listo: revisá el título, la descripción y la imagen."
             : "Listo: revisá el título y la descripción.",
       failed: false,
     });
   };
 
-  /** `true` si la ofreció, `false` si no se pudo usar. */
-  const bringImage = async (imageUrl: string): Promise<boolean> => {
+  /** La imagen ya re-codificada, o `false` si no se pudo usar. No la ofrece: eso lo hace `bring`. */
+  const bringImage = async (imageUrl: string): Promise<PreviewCandidate | false> => {
     const image = await api.fetchPreviewImage(imageUrl).catch(() => UNREACHABLE);
     if (!image.ok) return false;
-    const candidate = await reencodePreviewImage(image.value.dataUrl);
-    if (!candidate) return false;
-    onImage?.(candidate);
-    return true;
+    return (await reencodePreviewImage(image.value.dataUrl)) ?? false;
   };
 
   return (
