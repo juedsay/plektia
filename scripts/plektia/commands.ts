@@ -26,6 +26,25 @@ export type Command =
       readonly page?: string;
       readonly id: string;
       readonly confirm?: string;
+    }
+  | {
+      readonly kind: "edit";
+      readonly page?: string;
+      readonly id: string;
+      readonly changes: {
+        readonly title?: string;
+        readonly url?: string;
+        readonly description?: string;
+      };
+    }
+  | {
+      readonly kind: "move";
+      readonly page?: string;
+      readonly id: string;
+      /** El id de la sección destino, `null` para "Sin sección", o sin dato: donde ya está. */
+      readonly sectionId?: string | null;
+      /** 1 es el primero; sin dato, al final. */
+      readonly position?: number;
     };
 
 export const HELP = `Plektia desde la terminal (usa el mismo acceso que Claude: OAuth y permisos).
@@ -35,6 +54,9 @@ export const HELP = `Plektia desde la terminal (usa el mismo acceso que Claude: 
   pnpm plektia ver                         Tu página, con los ids de cada cosa
   pnpm plektia estadisticas [--dias 30]    Visitas y clics (7, 30 o 90 días)
   pnpm plektia agregar "<título>" <url> [--seccion <id>] [--descripcion "<texto>"]
+  pnpm plektia editar <id> [--titulo "<título>"] [--url <url>] [--descripcion "<texto>"]
+  pnpm plektia mover <id> [--seccion <id>|ninguna] [--posicion <n>]
+                                           Lo lleva a otra sección o a otro lugar (1 = arriba)
   pnpm plektia ocultar <id>                Oculta un link o una sección
   pnpm plektia mostrar <id>                Lo vuelve a mostrar
   pnpm plektia borrar <id> [--confirmar "<título exacto>"]
@@ -44,7 +66,18 @@ export const HELP = `Plektia desde la terminal (usa el mismo acceso que Claude: 
   PLEKTIA_URL=http://127.0.0.1:4321 para usar un servidor local.`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const VALUE_FLAGS = new Set(["--pagina", "--dias", "--seccion", "--descripcion", "--confirmar"]);
+const VALUE_FLAGS = new Set([
+  "--pagina",
+  "--dias",
+  "--seccion",
+  "--descripcion",
+  "--confirmar",
+  "--titulo",
+  "--url",
+  "--posicion",
+]);
+/** `--seccion ninguna` en `mover`: el grupo "Sin sección". */
+const NO_SECTION = "ninguna";
 
 function split(
   argv: readonly string[],
@@ -105,6 +138,56 @@ export function parseCommand(argv: readonly string[]): Command {
         ...(description === undefined ? {} : { description }),
       };
     }
+    case "editar": {
+      const [id] = rest;
+      if (!id || !UUID.test(id)) {
+        return { kind: "help", error: "Uso: editar <id> (el id lo muestra `ver`)." };
+      }
+      const title = parsed.flags.get("--titulo");
+      const url = parsed.flags.get("--url");
+      const description = parsed.flags.get("--descripcion");
+      if (title === undefined && url === undefined && description === undefined) {
+        return { kind: "help", error: "editar necesita --titulo, --url o --descripcion." };
+      }
+      return {
+        kind: "edit",
+        ...withPage,
+        id,
+        changes: {
+          ...(title === undefined ? {} : { title }),
+          ...(url === undefined ? {} : { url }),
+          ...(description === undefined ? {} : { description }),
+        },
+      };
+    }
+    case "mover": {
+      const [id] = rest;
+      if (!id || !UUID.test(id)) {
+        return { kind: "help", error: "Uso: mover <id> (el id lo muestra `ver`)." };
+      }
+      const section = parsed.flags.get("--seccion");
+      if (section !== undefined && section !== NO_SECTION && !UUID.test(section)) {
+        return {
+          kind: "help",
+          error: `--seccion es el id de la sección (lo muestra \`ver\`) o "${NO_SECTION}".`,
+        };
+      }
+      const positionFlag = parsed.flags.get("--posicion");
+      const position = positionFlag === undefined ? undefined : Number(positionFlag);
+      if (position !== undefined && !(Number.isInteger(position) && position >= 1)) {
+        return { kind: "help", error: "--posicion es un número desde 1 (1 = arriba)." };
+      }
+      if (section === undefined && position === undefined) {
+        return { kind: "help", error: "mover necesita --seccion, --posicion o las dos." };
+      }
+      return {
+        kind: "move",
+        ...withPage,
+        id,
+        ...(section === undefined ? {} : { sectionId: section === NO_SECTION ? null : section }),
+        ...(position === undefined ? {} : { position }),
+      };
+    }
     case "ocultar":
     case "mostrar":
     case "borrar": {
@@ -161,4 +244,41 @@ export function findItem(page: unknown, id: string): PageItem | null {
   }
   const link = shown.unsectioned.find((candidate) => candidate.id === id);
   return link ? { kind: "link", id, version: link.version, title: link.title } : null;
+}
+
+export interface MovePlan {
+  readonly sectionId: string | null;
+  readonly items: readonly { readonly id: string; readonly version: number }[];
+}
+
+/**
+ * El pedido de `move_links` para llevar un link a un grupo y una posición: el
+ * orden final completo del grupo destino (la herramienta exige todos sus links,
+ * con su versión). Sin sección pedida, se queda en la suya; sin posición, al final.
+ */
+export function planMove(
+  page: unknown,
+  id: string,
+  sectionId: string | null | undefined,
+  position: number | undefined,
+): MovePlan | string {
+  const shown = page as ShownPage;
+  const groups: { sectionId: string | null; links: ShownPage["unsectioned"] }[] = [
+    { sectionId: null, links: shown.unsectioned },
+    ...shown.sections.map((section) => ({ sectionId: section.id, links: section.links })),
+  ];
+  const origin = groups.find((group) => group.links.some((link) => link.id === id));
+  if (!origin) return `No hay un link con el id ${id}.`;
+  const destinationId = sectionId === undefined ? origin.sectionId : sectionId;
+  const destination = groups.find((group) => group.sectionId === destinationId);
+  if (!destination) return `No hay una sección con el id ${String(destinationId)}.`;
+  const moving = origin.links.find((link) => link.id === id);
+  if (!moving) return `No hay un link con el id ${id}.`;
+  const others = destination.links.filter((link) => link.id !== id);
+  const index = Math.min((position ?? others.length + 1) - 1, others.length);
+  const ordered = [...others.slice(0, index), moving, ...others.slice(index)];
+  return {
+    sectionId: destinationId,
+    items: ordered.map((link) => ({ id: link.id, version: link.version })),
+  };
 }

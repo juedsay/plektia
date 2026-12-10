@@ -431,6 +431,7 @@
   - **Hecho:**
     - **Login:** el OAuth lo hace el SDK (registro dinámico, PKCE, renovación) con un proveedor que guarda en archivo; la vuelta es a `127.0.0.1:8976` con `state`.
     - **Logout:** borra el acceso local; para revocarlo del todo, se desconecta desde el panel, porque el cliente no tiene sesión del panel para revocar el grant.
+    - **Editar y mover** (revisión de Codex en #72, se habían quedado afuera): `editar <id>` cambia título, URL o descripción con `update_link`; `mover <id>` lleva un link a otra sección o posición con `move_links`, que recibe el orden completo del grupo destino.
     - **Pruebas:** la integración prueba el login real contra Supabase local. La aceptación manual (solo lectura y revocación) queda para cuando el OAuth esté activo en producción.
 
 ### ✅ Checkpoint F8

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findItem, parseCommand, payloadOf } from "../../../scripts/plektia/commands";
+import { findItem, parseCommand, payloadOf, planMove } from "../../../scripts/plektia/commands";
 
 const LINK = "c1000000-0000-4000-8000-000000000001";
 const SECTION = "5e000000-0000-4000-8000-000000000001";
@@ -51,6 +51,47 @@ describe("comandos del CLI", () => {
         kind: "help",
       },
     );
+  });
+
+  it("editar pide un id y al menos un cambio", () => {
+    expect(parseCommand(["editar", LINK, "--titulo", "Nuevo", "--url", "https://x.com"])).toEqual({
+      kind: "edit",
+      id: LINK,
+      changes: { title: "Nuevo", url: "https://x.com" },
+    });
+    expect(parseCommand(["editar", LINK, "--descripcion", ""])).toMatchObject({
+      kind: "edit",
+      changes: { description: "" },
+    });
+    expect(parseCommand(["editar", LINK])).toEqual({
+      kind: "help",
+      error: "editar necesita --titulo, --url o --descripcion.",
+    });
+    expect(parseCommand(["editar", "no-es-id", "--titulo", "X"])).toMatchObject({ kind: "help" });
+  });
+
+  it("mover pide sección o posición; ninguna es Sin sección", () => {
+    expect(parseCommand(["mover", LINK, "--seccion", SECTION, "--posicion", "2"])).toEqual({
+      kind: "move",
+      id: LINK,
+      sectionId: SECTION,
+      position: 2,
+    });
+    expect(parseCommand(["mover", LINK, "--seccion", "ninguna"])).toEqual({
+      kind: "move",
+      id: LINK,
+      sectionId: null,
+    });
+    expect(parseCommand(["mover", LINK, "--posicion", "1"])).toEqual({
+      kind: "move",
+      id: LINK,
+      position: 1,
+    });
+    expect(parseCommand(["mover", LINK])).toMatchObject({ kind: "help" });
+    expect(parseCommand(["mover", LINK, "--posicion", "0"])).toMatchObject({ kind: "help" });
+    expect(parseCommand(["mover", LINK, "--posicion", "1.5"])).toMatchObject({ kind: "help" });
+    expect(parseCommand(["mover", LINK, "--seccion", "otra"])).toMatchObject({ kind: "help" });
+    expect(parseCommand(["mover"])).toMatchObject({ kind: "help" });
   });
 
   it("ocultar, mostrar y borrar piden un id; borrar acepta --confirmar", () => {
@@ -112,5 +153,60 @@ describe("respuestas del servidor", () => {
       title: "Suelto",
     });
     expect(findItem(page, "c1000000-0000-4000-8000-0000000000ff")).toBeNull();
+  });
+
+  describe("mover arma el orden completo del grupo destino", () => {
+    const LOOSE = "c1000000-0000-4000-8000-000000000002";
+    const OTHER = "c1000000-0000-4000-8000-000000000003";
+    const twoInSection = {
+      ...page,
+      sections: [
+        {
+          ...page.sections[0],
+          links: [
+            { id: LINK, version: 5, title: "Blog" },
+            { id: OTHER, version: 3, title: "Tienda" },
+          ],
+        },
+      ],
+    };
+
+    it("dentro del mismo grupo, a la posición pedida", () => {
+      expect(planMove(twoInSection, OTHER, undefined, 1)).toEqual({
+        sectionId: SECTION,
+        items: [
+          { id: OTHER, version: 3 },
+          { id: LINK, version: 5 },
+        ],
+      });
+    });
+
+    it("a otra sección, al final si no hay posición, con todos los que ya estaban", () => {
+      expect(planMove(twoInSection, LOOSE, SECTION, undefined)).toEqual({
+        sectionId: SECTION,
+        items: [
+          { id: LINK, version: 5 },
+          { id: OTHER, version: 3 },
+          { id: LOOSE, version: 1 },
+        ],
+      });
+    });
+
+    it("a Sin sección, y una posición de más queda al final", () => {
+      expect(planMove(twoInSection, LINK, null, 99)).toEqual({
+        sectionId: null,
+        items: [
+          { id: LOOSE, version: 1 },
+          { id: LINK, version: 5 },
+        ],
+      });
+    });
+
+    it("un id que no es un link, o una sección que no existe, es un error", () => {
+      expect(planMove(twoInSection, SECTION, undefined, 1)).toEqual(expect.any(String));
+      expect(planMove(twoInSection, LINK, "c1000000-0000-4000-8000-0000000000ff", 1)).toEqual(
+        expect.any(String),
+      );
+    });
   });
 });

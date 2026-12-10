@@ -12,7 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
-import { findItem, HELP, parseCommand, payloadOf, type Command } from "./commands.ts";
+import { findItem, HELP, parseCommand, payloadOf, planMove, type Command } from "./commands.ts";
 import { CALLBACK_PORT, CredentialsFile, FileOAuthProvider } from "./credentials.ts";
 
 const SERVER = (process.env["PLEKTIA_URL"] ?? "https://app.plektia.workers.dev").replace(/\/$/, "");
@@ -200,6 +200,30 @@ async function run(command: Command): Promise<void> {
           }),
         );
         return;
+      case "edit": {
+        const item = findItem(payloadOf(await call(client, "get_page", page)), command.id);
+        if (item?.kind !== "link") throw new Error(`No hay un link con el id ${command.id}.`);
+        console.info(
+          await call(client, "update_link", {
+            ...page,
+            id: item.id,
+            version: item.version,
+            ...command.changes,
+          }),
+        );
+        return;
+      }
+      case "move": {
+        const plan = planMove(
+          payloadOf(await call(client, "get_page", page)),
+          command.id,
+          command.sectionId,
+          command.position,
+        );
+        if (typeof plan === "string") throw new Error(plan);
+        console.info(await call(client, "move_links", { ...page, ...plan }));
+        return;
+      }
       case "visibility":
       case "delete": {
         const item = findItem(payloadOf(await call(client, "get_page", page)), command.id);
