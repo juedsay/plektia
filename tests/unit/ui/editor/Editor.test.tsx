@@ -454,6 +454,43 @@ describe("Editor · agregar", () => {
     });
   });
 
+  it("al editar, si la URL cambia mientras llega la imagen, no se guarda lo del artículo anterior", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("nota", { title: "Nota", url: "https://medium.com/@juedsay/una-nota" })],
+    });
+    api.preview = {
+      ok: true,
+      value: {
+        title: "Cómo testeo RLS",
+        description: "Con pgTAP, paso a paso",
+        imageUrl: "https://medium.com/imagen.png",
+      } as { title: string; description: string },
+    };
+    // La imagen tarda: responde cuando el test la libera.
+    let releaseImage: () => void = () => undefined;
+    api.fetchPreviewImage = () =>
+      new Promise((resolve) => {
+        releaseImage = () => {
+          resolve({ ok: false, message: "sin imagen", fields: {}, values: {} });
+        };
+      });
+
+    await user.click(screen.getByRole("button", { name: "Editar Nota" }));
+    await user.click(screen.getByRole("button", { name: "Traer vista previa de Nota" }));
+    const urlField = document.querySelector<HTMLInputElement>(
+      '[data-link-id="nota"] input[type="url"]',
+    );
+    if (!urlField) throw new Error("falta el campo URL");
+    await user.type(urlField, "-otra");
+    releaseImage();
+
+    expect(
+      await screen.findByText("La dirección cambió: volvé a traer la vista previa."),
+    ).toBeTruthy();
+    expect(api.updates.some((update) => update.changes.title === "Cómo testeo RLS")).toBe(false);
+  });
+
   it("con una red, alcanza el usuario: arma la URL, la muestra y recuerda la red", async () => {
     const { api, user } = setup({ sections: [], links: [] });
     await user.click(screen.getByRole("button", { name: "Instagram" }));

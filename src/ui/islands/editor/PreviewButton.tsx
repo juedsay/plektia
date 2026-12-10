@@ -44,37 +44,33 @@ export function PreviewButton({ api, url, onSuggestion, onImage, label }: Props)
       setStatus({ text: result.message, failed: true });
       return;
     }
-    onSuggestion(result.value);
-    const withImage =
-      onImage && result.value.imageUrl
-        ? await bringImage(result.value.imageUrl, stillCurrent)
-        : null;
+    // Primero se trae todo y recién al final se aplica: en la edición de un link,
+    // aplicar la sugerencia ya la guarda, así que no puede salir antes de saber
+    // si la URL sigue siendo la misma.
+    const image = onImage && result.value.imageUrl ? await bringImage(result.value.imageUrl) : null;
     setLoading(false);
     if (!stillCurrent()) {
       setStatus({ text: URL_CHANGED, failed: true });
       return;
     }
+    onSuggestion(result.value);
+    if (image) onImage?.(image);
     setStatus({
       text:
-        withImage === false
+        image === false
           ? "Listo: revisá el título y la descripción. La imagen no se pudo usar."
-          : withImage
+          : image
             ? "Listo: revisá el título, la descripción y la imagen."
             : "Listo: revisá el título y la descripción.",
       failed: false,
     });
   };
 
-  /** `true` si la ofreció, `false` si no se pudo usar. */
-  const bringImage = async (imageUrl: string, stillCurrent: () => boolean): Promise<boolean> => {
+  /** La imagen ya re-codificada, o `false` si no se pudo usar. No la ofrece: eso lo hace `bring`. */
+  const bringImage = async (imageUrl: string): Promise<PreviewCandidate | false> => {
     const image = await api.fetchPreviewImage(imageUrl).catch(() => UNREACHABLE);
     if (!image.ok) return false;
-    const candidate = await reencodePreviewImage(image.value.dataUrl);
-    if (!candidate) return false;
-    // La imagen es del artículo pedido: si la URL cambió, no se ofrece.
-    if (!stillCurrent()) return false;
-    onImage?.(candidate);
-    return true;
+    return (await reencodePreviewImage(image.value.dataUrl)) ?? false;
   };
 
   return (
