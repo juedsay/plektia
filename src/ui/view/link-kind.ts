@@ -67,6 +67,9 @@ function isVideo(host: string, segments: readonly string[], url: URL): boolean {
       return first.startsWith("@") && second === "video" && third !== "";
     case "twitch.tv":
       return second === "clip" || first === "videos";
+    // La dirección propia de los clips: clips.twitch.tv/<slug>.
+    case "clips.twitch.tv":
+      return first !== "";
     case "instagram.com":
       return ["reel", "reels", "tv"].includes(first) && second !== "";
     default:
