@@ -7,7 +7,7 @@ import "@/ui/styles/site.css";
 // Política de privacidad (SPEC-public-page, "Privacidad"). Cuenta solo lo que
 // hoy es verdad: cada función nueva que toque datos personales (medición de
 // clics, miniaturas de YouTube, aviso por mail) la actualiza en el mismo PR.
-const UPDATED = "30 de octubre de 2026";
+const UPDATED = "10 de diciembre de 2026";
 const canonical = new URL("/legal/privacy", Astro.url);
 // Índice de la política: en escritorio queda fijo al costado del texto.
 const SECTIONS = [
@@ -143,14 +143,29 @@ const SECTIONS = [
           usás, guardamos la imagen re-codificada; al sacarla o borrar el link, se borra.
         </li>
         <li>
-          Si marcás que transmitís en un canal de YouTube o Twitch, consultamos a esos servicios el
-          estado público del canal (si está en vivo y su último video). No les mandamos datos tuyos
-          ni de quien visita tu página.
+          Si marcás que transmitís en un canal de YouTube o Twitch, consultamos a esos servicios si
+          el canal está en vivo.
         </li>
         <li>
-          Si conectás una app de IA (por ejemplo Claude), guardamos el nombre que declara la app, el
-          permiso que le diste y un registro de los cambios que hace en tu página (qué herramienta
-          usó y sobre qué elemento). Podés ver y desconectar cada app en el panel.
+          Si tenés un link a un canal de YouTube, una vez por hora le consultamos a YouTube el video
+          que se destaca debajo del link: el último video, el último short, el último directo o el
+          que fijes. Podés elegir no destacar ninguno.
+        </li>
+        <li>
+          En los dos casos, YouTube y Twitch solo reciben el canal: no les mandamos datos tuyos ni
+          de quien visita tu página.
+        </li>
+        <li>
+          Si conectás una app de IA (por ejemplo Claude), esa app puede leer, cada vez que la usás,
+          lo mismo que ves en el panel: tus páginas, tu perfil, tus secciones y links (también los
+          ocultos) y las estadísticas de visitas y clics. Tu email no. Con el permiso de edición,
+          además puede cambiarlos. Lo que la app hace con esos datos depende de la política de
+          privacidad de esa app.
+        </li>
+        <li>
+          De cada app guardamos el nombre que declara, el permiso que le diste y un registro de los
+          cambios que hace en tu página (qué herramienta usó y sobre qué elemento). Podés ver y
+          desconectar cada app en el panel.
         </li>
       </ul>
       <p>Los datos de la cuenta se guardan mientras la cuenta exista.</p>
@@ -171,7 +186,8 @@ const SECTIONS = [
       <p>
         Estados Unidos no tiene una ley de protección de datos equivalente a la argentina. Al crear
         tu cuenta o enviarnos un mensaje, aceptás que tus datos se guarden allí, con estos
-        proveedores. No vendemos ni compartimos tus datos con nadie más.
+        proveedores. No vendemos ni compartimos tus datos con nadie más, salvo con las apps de IA
+        que vos conectes, como se explica arriba.
       </p>
 
       <h2 id="tus-derechos">Tus derechos</h2>
