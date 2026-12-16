@@ -279,7 +279,10 @@
   border-color: var(--color-live-ink);
 }
 
-[data-theme="punto"] .highlights .highlight-card.is-live :is(.port-meta, .live-label, .go) {
+[data-theme="punto"]
+  .highlights
+  .highlight-card.is-live
+  :is(.port-meta, .live-label, .port-icon, .go) {
   color: var(--color-live-ink);
 }
 
