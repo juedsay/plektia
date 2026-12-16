@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(8);
+select plan(10);
 
 create function pg_temp.login(uid uuid, client_id text default null)
 returns void language sql as $$
@@ -67,6 +67,35 @@ select pg_temp.login('11111111-1111-4111-8111-111111111111');
 select is(
   (select client_name from public.mcp_last_edit((select id from public.links where title = 'Twitch'))),
   'Claude', 'mover también cuenta: la fila del link movido ve qué app fue');
+
+-- Sacar un link de un grupo reacomoda los que quedan: la fila del movimiento
+-- guarda también esos links. Instagram quedó primero en su sección, así que
+-- Twitch y YouTube se corren un lugar. (Todo el test es una transacción con el
+-- mismo `now()`, así que se mira la fila directamente.)
+select pg_temp.login('11111111-1111-4111-8111-111111111111', 'e0000000-0000-4000-8000-00000000001e');
+select public.mcp_move_links(
+  (select page_id from public.links where title = 'Instagram'),
+  null,
+  array(select l.id from public.links l
+        where l.page_id = (select page_id from public.links where title = 'Instagram')
+          and l.section_id is null order by l.position)
+    || (select id from public.links where title = 'Instagram'),
+  array(select l.version from public.links l
+        where l.page_id = (select page_id from public.links where title = 'Instagram')
+          and l.section_id is null order by l.position)
+    || (select version from public.links where title = 'Instagram'));
+reset role;
+select ok(
+  (select affected_ids @> array(select id from public.links
+                                where title in ('Twitch', 'YouTube', 'Instagram'))
+   from private.mcp_audit_log
+   where client_id = 'e0000000-0000-4000-8000-00000000001e' and tool = 'move_links'
+   order by id desc limit 1),
+  'el movimiento guarda el link movido y los que se reacomodaron en el origen');
+select is(
+  (select count(*)::int from private.mcp_audit_log
+   where client_id = 'e0000000-0000-4000-8000-00000000001e' and tool = 'move_links'),
+  2, 'cada movimiento es una sola fila de auditoría');
 
 select pg_temp.login('22222222-2222-4222-8222-222222222222');
 select is_empty(
