@@ -150,7 +150,7 @@ describe("saveFailureMessage: cuando la Action del avatar no corrió", () => {
     [401, /sesión venció/],
     [403, /otra dirección/],
     [413, /demasiado pesada/],
-    [411, /demasiado pesada/],
+    [411, /No pudimos guardar la foto/],
     [429, /Esperá un minuto/],
     [500, /No pudimos guardar la foto/],
     [undefined, /No pudimos guardar la foto/],
