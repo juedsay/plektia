@@ -245,7 +245,8 @@
 }
 
 /* ── Destacado con acento: la entrada en el color de la tela, a 700 ───── */
-[data-theme="lomo"] .port.is-highlighted .port-body {
+/* En filas, la entrada sigue suelta (sin caja), solo con el nombre en el acento. */
+[data-theme="lomo"] .patchbay[data-shape="rows"] .port.is-highlighted .port-body {
   margin-bottom: 0;
   padding: 0;
   border: 0;
@@ -291,6 +292,17 @@
   border: 1px solid var(--color-line);
   border-radius: 0;
   background: var(--color-surface);
+}
+
+/* En tarjetas y pastillas, la destacada conserva su caja: la tarjeta suma el
+   doble filete de tapa de los destacados de arriba, y la pastilla, el borde
+   en el acento (un filete doble no sigue la curva). */
+[data-theme="lomo"] .patchbay[data-shape="cards"] .port.is-highlighted .port-body {
+  border-top: 3px double var(--color-accent);
+}
+
+[data-theme="lomo"] .patchbay[data-shape="pills"] .port.is-highlighted .port-body {
+  border-color: var(--color-accent);
 }
 
 /* ── Miniatura del panel: el lomo con dos puntadas y la cinta ──────────── */
