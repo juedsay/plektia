@@ -10,7 +10,7 @@
   "timezone": "America/Argentina/Buenos_Aires",
   "schedule": ["before 9am on monday"],
   "rangeStrategy": "pin",
-  "minimumReleaseAge": "3 days",
+  "minimumReleaseAge": "14 days",
   "lockFileMaintenance": { "enabled": true },
   "packageRules": [
     {
