@@ -266,8 +266,9 @@
 }
 
 /* Destacado con acento: estación de combinación, una cápsula del color de su
-   línea; el texto queda en la misma columna que las demás. */
-[data-theme="subte"] .port.is-highlighted .port-body {
+   línea; el texto queda en la misma columna que las demás. Suelto solo en
+   filas: en tarjetas y pastillas conserva su caja y su relleno. */
+[data-theme="subte"] .patchbay[data-shape="rows"] .port.is-highlighted .port-body {
   margin-bottom: 0;
   padding: 0;
   border: 0;

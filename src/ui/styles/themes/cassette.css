@@ -205,7 +205,9 @@ body[data-theme="cassette"] {
 }
 
 /* Destacado con acento: el tema subrayado dos veces, como se marca a mano. */
-[data-theme="cassette"] .port.is-highlighted .port-body {
+/* Suelto solo en filas: en tarjetas y pastillas conserva su caja, y lo marca
+   el doble subrayado del nombre (como en Sumario, Manual y Lomo). */
+[data-theme="cassette"] .patchbay[data-shape="rows"] .port.is-highlighted .port-body {
   margin-bottom: 0;
   padding: 0;
   border: 0;
