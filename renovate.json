@@ -29,6 +29,13 @@
       "allowedVersions": "<7"
     },
     {
+      "description": "GHCR no da la fecha de publicación de las imágenes, así que la espera de dos semanas no se puede medir y Renovate las retendría para siempre: la de gitleaks se propone sin esa fecha, pero solo con aprobación en el Dependency Dashboard.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/**"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "dependencyDashboardApproval": true
+    },
+    {
       "groupName": "astro",
       "matchPackageNames": ["astro", "@astrojs/**"]
     },
