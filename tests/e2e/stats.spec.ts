@@ -128,7 +128,6 @@ test.describe("límite", () => {
 
   test("100 eventos seguidos desde una IP registran 30 o menos", async ({ request, baseURL }) => {
     test.setTimeout(LIMIT_TEST_TIMEOUT_MS);
-    const before = await statsToday(PAGE_ID, linkId);
     const view = JSON.stringify({ t: "view", h: HANDLE, s: "direct" });
     const sendView = () =>
       request.post("/api/e", {
@@ -137,6 +136,9 @@ test.describe("límite", () => {
       });
 
     const windowAtStart = await waitForRoomInLimitWindow();
+    // La foto de antes va después de la espera: si la espera cruzara la
+    // medianoche UTC, las dos fotos tienen que ser del mismo día.
+    const before = await statsToday(PAGE_ID, linkId);
     // De a tandas en paralelo: la ráfaga dura poco aunque el servidor esté cargado.
     for (let sent = 0; sent < BURST_SIZE; sent += CONCURRENT_REQUESTS) {
       await Promise.all(Array.from({ length: CONCURRENT_REQUESTS }, sendView));
