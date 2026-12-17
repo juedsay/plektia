@@ -43,7 +43,15 @@ export class InMemoryLinkRepository implements LinkReader, LinkWriter, SectionWr
       return Promise.resolve(err("not_found"));
     }
     const group = this.links.filter((link) => link.sectionId === draft.sectionId);
-    const link: Link = { ...draft, id: id ?? this.id(), position: group.length, version: 1 };
+    const link: Link = {
+      ...draft,
+      placement: "list",
+      highlight: "none",
+      previewImagePath: null,
+      id: id ?? this.id(),
+      position: group.length,
+      version: 1,
+    };
     this.links.push(link);
     return Promise.resolve(ok(link));
   }
@@ -92,6 +100,7 @@ export class InMemoryLinkRepository implements LinkReader, LinkWriter, SectionWr
     if (this.sections.length >= LIMITS.sections) return Promise.resolve(err("limit_reached"));
     const section: Section = {
       ...draft,
+      label: null,
       id: id ?? this.id(),
       position: this.sections.length,
       version: 1,

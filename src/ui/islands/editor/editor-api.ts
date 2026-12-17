@@ -2,6 +2,7 @@ import type { FormResult } from "@/actions/form-result";
 import type { LinkMediaView } from "@/application/ports/link-media-repository";
 import type { Link, OwnLinks, Section } from "@/application/ports/link-repository";
 import { errorMessage } from "@/domain/errors";
+import type { LinkHighlight, LinkKind, LinkPlacement } from "@/domain/link-presentation";
 import type { FeaturedMode, LinkMedia } from "@/domain/link-media";
 
 // Lo que el editor le pide al servidor. En el navegador son las Actions de
@@ -13,6 +14,18 @@ export interface NewLink {
   readonly title: string;
   readonly url: string;
   readonly sectionId: string | null;
+  /** `null` (o sin él): automático, se deduce de la URL. */
+  readonly kind?: LinkKind | null;
+  /** Opcional; la propone "Traer vista previa" en un artículo. */
+  readonly description?: string | null;
+}
+
+/** Lo que propone "Traer vista previa" (SPEC-link-form, 7c). */
+export interface PreviewSuggestion {
+  readonly title: string | null;
+  readonly description: string | null;
+  /** La imagen que declara el artículo (se trae aparte, con `fetchPreviewImage`). */
+  readonly imageUrl?: string | null;
 }
 
 export interface LinkChanges {
@@ -21,6 +34,12 @@ export interface LinkChanges {
   readonly description?: string | null;
   /** Solo para "Deshacer" un mostrar u ocultar. */
   readonly visible?: boolean;
+  /** En la lista, como ícono o en los dos lugares (36d). */
+  readonly placement?: LinkPlacement;
+  /** Sin destacar, con el acento o arriba de todo (36e). */
+  readonly highlight?: LinkHighlight;
+  /** Red social, artículo, video o sitio; `null` vuelve a automático (37b). */
+  readonly kind?: LinkKind | null;
 }
 
 export interface EditorApi {
@@ -54,6 +73,18 @@ export interface EditorApi {
   getMedia(linkId: string): Promise<FormResult<LinkMediaView>>;
   /** Guarda la configuración completa (repetirla deja lo mismo). */
   setMedia(linkId: string, settings: MediaChoice): Promise<FormResult<LinkMedia>>;
+  /** El título y la descripción de un artículo; no guarda nada. */
+  fetchPreview(url: string): Promise<FormResult<PreviewSuggestion>>;
+  /** La imagen del artículo como `data:` URL, para re-codificarla acá (7c-2). */
+  fetchPreviewImage(url: string): Promise<FormResult<{ readonly dataUrl: string }>>;
+  /** Guarda la imagen ya re-codificada (480 × 252) en el link. */
+  setPreviewImage(target: { id: string; version: number }, image: Blob): Promise<FormResult<Link>>;
+  /** Si una app conectada por MCP cambió el link en la última hora (para el conflicto). */
+  lastAppEdit(
+    linkId: string,
+  ): Promise<{ readonly appName: string; readonly editedAt: string } | null>;
+  /** Saca la imagen del link y borra el archivo. */
+  removePreviewImage(target: { id: string; version: number }): Promise<FormResult<Link>>;
 }
 
 export interface MediaChoice {
@@ -67,6 +98,8 @@ export interface SectionChanges {
   readonly title?: string;
   readonly showTitle?: boolean;
   readonly visible?: boolean;
+  /** `null` vuelve al rótulo automático del estilo. */
+  readonly label?: string | null;
 }
 
 /** Un resultado que salió mal: el mensaje general y el de cada campo. */

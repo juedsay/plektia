@@ -420,7 +420,7 @@
   - **Aceptación:** E2E: revocar hace que la siguiente llamada dé 401.
   - **Verificar:** `pnpm test:e2e`; prueba manual desde Claude.
   - **Archivos:** `src/pages/admin/conexiones.astro`, las Actions `connections.*` en `src/actions/index.ts`, `src/application/mcp/connections.ts`.
-  - **Hecho:** revocar marca el grant primero (corte inmediato en `/mcp`) y después invalida los tokens en Supabase. En la barra del celular, con hasta seis destinos, los nombres largos van cortos ("Métricas", "Apps", "Ver"). Pendiente de la historia 5: el aviso "Editado desde Claude" en el conflicto del editor.
+  - **Hecho:** revocar marca el grant primero (corte inmediato en `/mcp`) y después invalida los tokens en Supabase. En la barra del celular, con hasta seis destinos, los nombres largos van cortos ("Métricas", "Apps", "Ver"). El aviso "Editado desde Claude" en el conflicto del editor llegó después (`mcp_last_edit`, solo el dueño desde el panel y solo la última hora).
 
 - [x] **Tarea 32c: CLI `pnpm plektia`** · S · Deps: 31
   - Cliente fino del mismo `/mcp` con el cliente del SDK: login OAuth con PKCE y redirección a `127.0.0.1` (abre el navegador), y comandos para ver la página, agregar, editar, ocultar, mover, borrar (pide el título exacto) y ver estadísticas.
@@ -431,6 +431,7 @@
   - **Hecho:**
     - **Login:** el OAuth lo hace el SDK (registro dinámico, PKCE, renovación) con un proveedor que guarda en archivo; la vuelta es a `127.0.0.1:8976` con `state`.
     - **Logout:** borra el acceso local; para revocarlo del todo, se desconecta desde el panel, porque el cliente no tiene sesión del panel para revocar el grant.
+    - **Editar y mover** (revisión de Codex en #72, se habían quedado afuera): `editar <id>` cambia título, URL o descripción con `update_link`; `mover <id>` lleva un link a otra sección o posición con `move_links`, que recibe el orden completo del grupo destino.
     - **Pruebas:** la integración prueba el login real contra Supabase local. La aceptación manual (solo lectura y revocación) queda para cuando el OAuth esté activo en producción.
 
 ### ✅ Checkpoint F8
@@ -458,9 +459,21 @@
     - el panel sigue al sistema;
     - fijar Claro u Oscuro vale en cualquier dispositivo;
     - axe AA en claro.
-- [ ] **Tarea 36: Ajustes de estilo (Entrega 6b)** · M · Deps: 34
-  - Acento curado, forma de los links, tipografía de los nombres, fila de íconos de redes y link destacado.
-  - Se detalla en la spec antes de empezar.
+- [x] **Tarea 36a: Color de acento** · S · Deps: 34
+  - `pages.accent` (8 acentos, `hueso` por defecto), expuesto en `public_page_v`.
+  - Tokens `--accent-on-dark` y `--accent-on-light`, y `--color-accent` por modo; pinta el hilo, los jacks y los filetes.
+  - Elección en Panel → Página.
+  - **Aceptación:**
+    - el acento elegido se ve en la página pública, en los dos modos;
+    - AAA de cada acento contra el fondo y la superficie.
+- [x] **Tarea 36b: Forma de los links** · S · Deps: 36a
+  - `pages.link_shape`: filas, tarjetas o pastillas.
+- [x] **Tarea 36c: Tipografía de los nombres** · M · Deps: 36a
+  - `pages.name_font`, con 4 fuentes propias auditadas y solo la de la página precargada.
+- [x] **Tarea 36d: Fila de íconos** · M · Deps: 36a
+  - `links.placement`: en la lista, como ícono o en los dos lugares, elegido link por link.
+- [x] **Tarea 36e: Links destacados** · M · Deps: 36a
+  - `links.highlight`: con borde de acento en su lugar o arriba de todo (hasta 3).
 
 ### ✅ Checkpoint F9 · ENTREGA 6
 - [ ] Tu página y el panel se ven bien en claro y en oscuro, y la personalizás sin romperla.
@@ -479,6 +492,9 @@
   - **Verificar:** integración con el proveedor en modo prueba + un envío real.
 
 - [ ] **Tarea 33: Revisión final y publicación** · S · Deps: todas
+  - [x] Auditoría de seguridad (perfil rápido, 2026-11-03): sin hallazgos confirmados; dos huecos de revocación corregidos (conexión MCP revocada leyendo directo en PostgREST; cuenta dada de baja escribiendo en `link-previews`). Diferidos: pipeline de crons/ingesta y barrido de revocación en todos los caminos.
+  - [x] `/webperf` sobre la página pública (2026-11-04): score 100, LCP 1,4–1,6 s, CLS 0. Arreglado el hallazgo alto: `utm`/`fbclid` partían la caché (#107: de ~0,7–1,1 s a ~0,05–0,24 s del lado del servidor). Pendientes medios: CLS de las fuentes de respaldo en Android, hoja CSS de los estilos no Técnico que bloquea el render, peso de Bricolage (77 KB).
+  - [ ] README de portfolio.
   - `/security-review` sobre todo el repo, `/webperf` sobre la página pública, `/ship` (checklist de lanzamiento) y pasar el repo a público.
   - **Aceptación:**
     - Sin hallazgos altos abiertos.
@@ -486,3 +502,140 @@
     - README de portfolio con la arquitectura y la estrategia de tests.
   - **Verificar:** informes de cada skill.
   - **Archivos:** `README.md`, `docs/`.
+
+---
+
+## F10 · Link form → ENTREGA 7 ([SPEC-link-form](../SPEC-link-form.md))
+
+- [x] **Tarea 37a: Elegir la red y escribir el usuario** · M · Deps: 13
+  - Botones de las 11 redes y "Otro link". El campo "Usuario" va con el dominio de prefijo y muestra la URL final.
+  - Un perfil pegado en "Otro link" se puede cargar como su red.
+  - **Aceptación:**
+    - se agrega un Instagram escribiendo solo el usuario;
+    - un usuario inválido se explica sin llamar al servidor;
+    - la isla sigue debajo de 125 KB (subido el 2026-10-29 por los logos).
+- [x] **Tarea 37b: Tipo de link** · M · Deps: 37a
+  - `links.kind`: red social, artículo, video o sitio. Se detecta, se puede cambiar, y se ve como etiqueta en la página.
+- [x] **Tarea 37c-1: Vista previa del artículo: título y descripción** · M · Deps: 37b
+  - "Traer vista previa" en un artículo, al agregarlo y al editarlo. Fetch de la web abierta con salvaguardas, parser de `og:*` y su propio límite de 20 por minuto.
+- [x] **Tarea 37c-2: Vista previa del artículo: la imagen** · M · Deps: 37c-1
+  - La imagen se recodifica en el navegador, se valida en el servidor como el avatar, va al bucket `link-previews` y se muestra chica en la página.
+
+### ✅ Checkpoint F10 · ENTREGA 7
+- [ ] Agregás tus redes con el usuario, y los artículos se distinguen en tu página.
+- [ ] Revisión con vos.
+
+---
+
+## F11 · Estilos → ENTREGA 8 ([SPEC-styles](../SPEC-styles.md))
+
+- [x] **Tarea 38a: Punto y la base de estilos** · M · Deps: 36e
+  - Variantes en `pages.theme` (enum ampliado) y reglas por variante en `src/domain/theme.ts`.
+  - Grilla "Estilo" por familia en el panel, con miniaturas reales; hoja de estilos propia por variante.
+  - Punto (Cercano): hileras de lana, retazos cosidos, en vivo índigo teñido, AAA en los dos modos.
+- [x] **Tarea 38b: Subte** (Enérgico) · M · Deps: 38a
+- [x] **Tarea 38c: Lomo cosido** (Editorial) · M · Deps: 38a
+- [x] **Tarea 38d: Segunda tanda** · L · Deps: 38a
+  - [x] Lado A/B (con "Cinta 2 · Lado A" desde la tercera sección).
+  - [x] Rótulo de sección editable por el dueño (`sections.label`, hasta 16 caracteres; reemplaza
+        "Lado A", "L1", "I"; vacío vuelve al automático). Solo desde el panel; por MCP, más adelante.
+  - [x] Corcho (notas clavadas, hilo rojo entre chinches, nota amarilla en vivo).
+  - [x] Pedalera (pedales con LED y pisador, cables de patch, LED rojo en vivo).
+  - [x] Bitmap (títulos en Pixelify Sans, listas finas, etiqueta EN VIVO que parpadea 2,4 s).
+  - [x] Manual (separadores con pestañas en escalera, entradas de índice, sello rojo en vivo).
+  - [x] Sumario (folios de corrido, versalitas, folio rojo en vivo). Las diez variantes, construidas.
+
+### ✅ Checkpoint F11 · ENTREGA 8
+- [ ] Elegís un estilo que te represente y tu página sigue rápida, clara y AAA.
+- [ ] Revisión con vos.
+
+
+---
+
+## F12 · Estilos propios → ENTREGA 9 ([SPEC-custom-styles](../SPEC-custom-styles.md))
+
+- [ ] **Tarea 39a: El formato de un estilo propio** · S · Deps: 38d
+  - `src/domain/custom-style.ts`:
+    - esquema con Zod (base, nombre, 5 colores por modo, tipografía, forma y redondeo);
+    - derivación de los 12 tokens de DESIGN.md;
+    - `contrastReport` con el tono más cercano que cumple;
+    - `customStyleCss`.
+  - **Aceptación:**
+    - `contrastReport` da con los colores de las diez variantes lo mismo que `theme-tokens.test.ts`;
+    - el tono sugerido cumple de verdad;
+    - `customStyleCss` no emite nada fuera de `#rrggbb` y enteros, ni con entradas armadas para inyectar (`}`, `;`, `url(`, `</style>`).
+  - **Verificar:** `pnpm test`, cobertura de ramas ≥ 80 %.
+- [ ] **Tarea 39b: La base de los estilos propios** · M · Deps: 39a
+  - Migración:
+    - tabla `custom_styles` con RLS y grants por columna;
+    - `pages.custom_style_id` (`on delete set null`);
+    - trigger de dueño al asignar y trigger del tope de 20 con bloqueo;
+    - `public_page_v` con la base y los tokens, sin nombre ni autor.
+  - `pnpm db:types`.
+  - **Aceptación:**
+    - pgTAP: otra cuenta, una app de IA y una cuenta dada de baja no escriben;
+    - el tope resiste dos pedidos a la vez;
+    - no se asigna el estilo de otro;
+    - borrar deja la página en su base;
+    - `0031_write_guards` en verde y `pnpm db:advisors` sin avisos.
+  - **Verificar:** `pnpm db:reset && pnpm test:db && pnpm db:advisors`.
+- [ ] **Tarea 39c: La página pública con un estilo propio** · M · Deps: 39b
+  - El lector de la página pública trae los tokens.
+  - `PublicLayout` suma el bloque en línea con su hash en la CSP y `data-custom-style`.
+  - `effectiveAppearance` con la base.
+  - El seed le pone un estilo propio a `/miembro-demo`.
+  - **Aceptación:**
+    - la página muestra los colores del estilo en claro y en oscuro, con la pieza de su base;
+    - sin el estilo, se ve igual que hoy;
+    - Lighthouse dentro del presupuesto.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e` (página pública), `pnpm perf`.
+
+### ✅ Checkpoint F12a · Formato y página
+- [ ] Un estilo propio cargado por seed se ve en la página pública, rápido y sin CSS ajeno.
+- [ ] Revisión con vos antes de la parte del panel.
+
+- [ ] **Tarea 39d: "Mis estilos": ver y crear** · M · Deps: 39b
+  - Puerto y repositorio de Supabase, casos de uso de listar y crear (con id del cliente, idempotente) y las Actions.
+  - Panel → Estilos en la navegación: la lista con miniaturas y "Crear estilo" (nombre y base).
+  - **Aceptación:**
+    - crear desde una base deja un estilo con los valores de esa base;
+    - un doble clic no crea dos;
+    - el estilo 21 se rechaza con un mensaje claro.
+  - **Verificar:** `pnpm test`, `pnpm test:integration`, E2E nuevo `custom-styles.spec.ts`.
+- [ ] **Tarea 39e: Duplicar, renombrar y borrar** · S · Deps: 39d
+  - Borrar uno en uso pide confirmación y lista sus páginas. Esas páginas vuelven a la base y se purgan.
+  - **Aceptación:**
+    - borrar dos veces no da error;
+    - las páginas afectadas se ven con su base al instante.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e`.
+- [ ] **Tarea 39f: El editor de tokens** · M · Deps: 39d
+  - Isla `StyleEditor`:
+    - colores de Oscuro y Claro, con selector nativo y campo hex;
+    - aviso de contraste junto a cada color y "Usar el más cercano que cumple";
+    - tipografía, forma y redondeo.
+  - Vista previa con `?borrador&customStyle=…`, barra flotante, Descartar y atajos.
+  - Guardar exige la versión leída, recalcula `meets_aaa` y purga las páginas que lo usan.
+  - **Aceptación:**
+    - cada cambio se ve antes de guardar;
+    - un estilo con contraste bajo se guarda con aviso y queda marcado;
+    - editarlo cambia las páginas que lo usan;
+    - axe sin violaciones en el editor.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e`, tamaño de la isla.
+- [ ] **Tarea 39g: Usarlo en una página** · M · Deps: 39c, 39f
+  - Página → Estilo:
+    - fila "Mis estilos" antes de las familias, con "Crear estilo";
+    - elegir uno guarda `custom_style_id`, con vista previa en vivo;
+    - las opciones de forma y tipografía siguen a su base;
+    - volver a una variante lo quita.
+  - **Aceptación:** elegir, ver en la vista previa, guardar y verlo en la página pública, en el celular y en escritorio.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e` (apariencia, vista previa y estilos).
+- [ ] **Tarea 39h: Cierre** · S · Deps: 39g
+  - `get_page` del MCP informa el nombre del estilo propio.
+  - E2E completo: crear, editar, asignar, ver en público y borrar.
+  - Estado de la spec y README.
+  - **Aceptación:** los siete criterios de éxito de la spec, con la CI en verde.
+  - **Verificar:** CI completa y `pnpm perf`.
+
+### ✅ Checkpoint F12 · ENTREGA 9
+- [ ] Creás tu propio estilo desde el panel, lo ves antes de guardar y lo usás en tu página.
+- [ ] Revisión con vos antes de `ai-styles`.

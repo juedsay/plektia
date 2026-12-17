@@ -26,9 +26,14 @@ const OFFICIAL_PATH = `/${OFFICIAL_HANDLE}`;
 /** `/avatars/{owner}/{uuid}.webp|jpg`: los avatares, servidos desde el propio sitio. */
 const AVATAR_PATH = /^\/avatars\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webp|jpg)$/;
 const AVATARS_TAG = "avatars";
+/** `/link-previews/{owner}/{uuid}.webp|jpg`: imágenes de las vistas previas (SPEC-link-form). */
+const PREVIEW_IMAGE_PATH = /^\/link-previews\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webp|jpg)$/;
+const PREVIEW_IMAGES_TAG = "link-previews";
 /** `/thumbs/{videoId}.jpg`: miniaturas de YouTube, servidas desde el propio sitio. */
 const THUMB_PATH = /^\/thumbs\/[A-Za-z0-9_-]{11}\.jpg$/;
 const THUMBS_TAG = "thumbs";
+/** `/{handle}/qr.svg`: el código QR de una página (`src/pages/[handle]/qr.svg.ts`). */
+const QR_PATH = /^\/([^/]+)\/qr\.svg$/;
 
 // Formularios con estado (Turnstile, avisos de envío) o pasos del login: nunca.
 const PRIVATE_PATHS = new Set(["/contact", "/contacto"]);
@@ -53,9 +58,22 @@ export function cachePolicy(request: {
     return { cacheControl: "public, max-age=31536000, immutable", tags: [AVATARS_TAG] };
   }
 
+  // Igual que un avatar: una imagen nueva es otro archivo.
+  if (PREVIEW_IMAGE_PATH.test(pathname) && status === 200) {
+    return { cacheControl: "public, max-age=31536000, immutable", tags: [PREVIEW_IMAGES_TAG] };
+  }
+
   // Una miniatura casi nunca cambia, pero puede (el dueño del video la edita): un día.
   if (THUMB_PATH.test(pathname) && status === 200) {
     return { cacheControl: "public, max-age=86400", tags: [THUMBS_TAG] };
+  }
+
+  // El QR de una página no cambia mientras exista: un día, con la etiqueta del
+  // perfil (si la página se borra, la purga lo saca).
+  const qrSegment = QR_PATH.exec(pathname)?.[1];
+  const qrHandle = qrSegment ? decodeSafe(qrSegment).toLowerCase() : null;
+  if (qrHandle && /^[a-z0-9_-]{1,40}$/.test(qrHandle) && status === 200) {
+    return { cacheControl: "public, max-age=86400", tags: [profileTag(qrHandle)] };
   }
 
   // Como un perfil: editarla desde el panel purga su etiqueta y se ve al instante.

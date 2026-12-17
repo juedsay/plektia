@@ -22,6 +22,9 @@ const PAGE: Page = {
   bio: "Hola",
   theme: "tecnico",
   colorMode: "auto",
+  accent: "hueso",
+  linkShape: "rows",
+  nameFont: "bricolage",
   showHandle: true,
   avatarPath: null,
 };
@@ -30,6 +33,7 @@ const SECTION: Section = {
   id: "5e000000-0000-4000-8000-000000000001",
   title: "Proyectos",
   showTitle: true,
+  label: null,
   visible: true,
   position: 0,
   version: 1,
@@ -44,6 +48,10 @@ const LINK: Link = {
   providerHandle: null,
   tags: [],
   visible: true,
+  placement: "list",
+  highlight: "none",
+  kind: null,
+  previewImagePath: null,
   position: 0,
   version: 3,
 };
@@ -254,6 +262,17 @@ describe("servidor MCP", () => {
     const result = await client.callTool({ name: "check_live_now", arguments: {} });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain("menos de un minuto");
+  });
+
+  it("'Comprobar ahora' avisa si YouTube o Twitch no respondió", async () => {
+    const { workspace } = workspaceWith(true);
+    const client = await connect({
+      ...workspace,
+      checkLive: () => Promise.resolve(err("provider_failed")),
+    });
+    const result = await client.callTool({ name: "check_live_now", arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("no respondió");
   });
 });
 

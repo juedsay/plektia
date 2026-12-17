@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { initialOf, isProfileLink, linkMeta, shortUrl } from "@/ui/view/public-link";
+import type { PublicLink } from "@/application/ports/public-page-reader";
+import type { LinkHighlight, LinkPlacement } from "@/domain/link";
+import {
+  iconLinksOf,
+  initialOf,
+  isProfileLink,
+  linkMeta,
+  listedLinks,
+  shortUrl,
+  topLinksOf,
+} from "@/ui/view/public-link";
 
 describe("shortUrl", () => {
   it.each([
@@ -66,5 +76,85 @@ describe("initialOf", () => {
     ["", "?"],
   ])("%j → %s", (name, expected) => {
     expect(initialOf(name)).toBe(expected);
+  });
+});
+
+describe("fila de íconos", () => {
+  const publicLink = (
+    id: string,
+    placement: LinkPlacement,
+    highlight: LinkHighlight = "none",
+  ): PublicLink => ({
+    id,
+    title: id,
+    url: `https://plektia.app/${id}`,
+    description: null,
+    provider: "generic",
+    providerHandle: null,
+    placement,
+    highlight,
+    kind: null,
+    previewImagePath: null,
+  });
+  const page = {
+    sections: [
+      {
+        id: "s1",
+        title: "Redes",
+        showTitle: true,
+        label: null,
+        links: [publicLink("a", "icon"), publicLink("b", "list")],
+      },
+      { id: "s2", title: "Más", showTitle: true, label: null, links: [publicLink("c", "both")] },
+    ],
+    unsectionedLinks: [publicLink("d", "icon")],
+  };
+
+  it("junta los íconos en el orden de la página: secciones y después los sueltos", () => {
+    expect(iconLinksOf(page).map((link) => link.id)).toEqual(["a", "c", "d"]);
+  });
+
+  it("la lista deja afuera los que son solo ícono", () => {
+    expect(listedLinks(page.sections[0]?.links ?? []).map((link) => link.id)).toEqual(["b"]);
+    expect(listedLinks(page.sections[1]?.links ?? []).map((link) => link.id)).toEqual(["c"]);
+  });
+});
+
+describe("destacados arriba de todo", () => {
+  const publicLink = (
+    id: string,
+    placement: LinkPlacement,
+    highlight: LinkHighlight,
+  ): PublicLink => ({
+    id,
+    title: id,
+    url: `https://plektia.app/${id}`,
+    description: null,
+    provider: "generic",
+    providerHandle: null,
+    placement,
+    highlight,
+    kind: null,
+    previewImagePath: null,
+  });
+  const page = {
+    sections: [
+      {
+        id: "s1",
+        title: "Redes",
+        showTitle: true,
+        label: null,
+        links: [publicLink("a", "list", "top"), publicLink("b", "list", "accent")],
+      },
+    ],
+    unsectionedLinks: [publicLink("c", "both", "top"), publicLink("d", "icon", "top")],
+  };
+
+  it("van en el orden de la página, sin los que son solo ícono", () => {
+    expect(topLinksOf(page).map((link) => link.id)).toEqual(["a", "c"]);
+  });
+
+  it("no se repiten en su sección; el destacado con acento sí queda en su lugar", () => {
+    expect(listedLinks(page.sections[0]?.links ?? []).map((link) => link.id)).toEqual(["b"]);
   });
 });

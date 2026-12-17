@@ -1,5 +1,7 @@
+import type { Theme } from "@/domain/theme";
 import type { Handle } from "@/domain/handle";
-import type { ColorMode } from "@/domain/page";
+import type { LinkHighlight, LinkKind, LinkPlacement } from "@/domain/link";
+import type { Accent, ColorMode, LinkShape, NameFont } from "@/domain/page";
 import type { Provider } from "@/domain/provider";
 
 // Modelo de lectura de la página pública: solo lo visible y en orden. Es lo que
@@ -30,6 +32,14 @@ export interface PublicLink {
   readonly provider: Provider;
   readonly providerHandle: string | null;
   /** Solo en links de canales de YouTube con algo para destacar. */
+  /** En la lista, como ícono en la fila bajo la bio o en los dos lugares (36d). */
+  readonly placement: LinkPlacement;
+  /** Con el acento en su lugar, o arriba de todo en tarjeta (36e). */
+  readonly highlight: LinkHighlight;
+  /** El elegido por el dueño, o `null` (se deduce de la URL al mostrarlo). */
+  readonly kind: LinkKind | null;
+  /** La imagen de la vista previa de un artículo (`{dueño}/{uuid}.webp`), o `null`. */
+  readonly previewImagePath: string | null;
   readonly featured?: PublicFeatured | null;
   /** Solo si el dueño marcó "Transmito en este canal" y está en vivo. */
   readonly live?: PublicLive | null;
@@ -39,6 +49,8 @@ export interface PublicSection {
   readonly id: string;
   readonly title: string;
   readonly showTitle: boolean;
+  /** El rótulo del dueño en lugar del automático ("Lado A", "L1"…), o `null`. */
+  readonly label: string | null;
   readonly links: readonly PublicLink[];
 }
 
@@ -49,8 +61,11 @@ export interface PublicPage {
   readonly showHandle: boolean;
   readonly bio: string | null;
   readonly avatarPath: string | null;
-  readonly theme: "tecnico";
+  readonly theme: Theme;
   readonly colorMode: ColorMode;
+  readonly accent: Accent;
+  readonly linkShape: LinkShape;
+  readonly nameFont: NameFont;
   readonly sections: readonly PublicSection[];
   readonly unsectionedLinks: readonly PublicLink[];
 }

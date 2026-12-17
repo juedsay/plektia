@@ -104,6 +104,9 @@ describe("SupabasePageRepository contra Supabase local", () => {
       bio: null,
       theme: "tecnico",
       colorMode: "auto",
+      accent: "hueso",
+      linkShape: "rows",
+      nameFont: "bricolage",
       showHandle: false,
     } as const;
     try {

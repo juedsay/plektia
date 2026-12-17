@@ -15,6 +15,7 @@ describe("parseLinkInput", () => {
         tags: [],
         sectionId: null,
         visible: true,
+        kind: null,
         provider: "youtube",
         providerHandle: "@juedsay",
       },
@@ -114,6 +115,12 @@ describe("parseLinkPatch", () => {
     expect(parseLinkPatch({ title: "Nuevo" })).toEqual({ ok: true, value: { title: "Nuevo" } });
   });
 
+  it("el tipo se elige entre los conocidos, o null para volver a automático", () => {
+    expect(parseLinkPatch({ kind: "article" })).toEqual({ ok: true, value: { kind: "article" } });
+    expect(parseLinkPatch({ kind: null })).toEqual({ ok: true, value: { kind: null } });
+    expect(parseLinkPatch({ kind: "podcast" }).ok).toBe(false);
+  });
+
   it("un cambio vacío es inválido", () => {
     const result = parseLinkPatch({});
     expect(result.ok).toBe(false);
@@ -121,5 +128,20 @@ describe("parseLinkPatch", () => {
 
   it("valida igual que la creación", () => {
     expect(parseLinkPatch({ url: "data:text/html,x" }).ok).toBe(false);
+  });
+
+  it("destaca el link solo con los estilos conocidos", () => {
+    expect(parseLinkPatch({ highlight: "top" })).toEqual({ ok: true, value: { highlight: "top" } });
+    expect(parseLinkPatch({ highlight: "glow" }).ok).toBe(false);
+  });
+
+  it("cambia dónde se ve el link, solo entre los lugares conocidos", () => {
+    expect(parseLinkPatch({ placement: "both" })).toEqual({
+      ok: true,
+      value: { placement: "both" },
+    });
+    const result = parseLinkPatch({ placement: "sidebar" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(Object.keys(result.error.fields)).toEqual(["placement"]);
   });
 });

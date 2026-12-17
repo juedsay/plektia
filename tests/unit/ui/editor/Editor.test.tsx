@@ -44,6 +44,7 @@ const REDES: Section = {
   id: "s-redes",
   title: "Redes",
   showTitle: true,
+  label: null,
   visible: true,
   position: 0,
   version: 1,
@@ -60,6 +61,10 @@ function link(id: string, extra: Partial<Link> = {}): Link {
     providerHandle: null,
     tags: [],
     visible: true,
+    placement: "list",
+    highlight: "none",
+    kind: null,
+    previewImagePath: null,
     position: 0,
     version: 1,
     ...extra,
@@ -74,6 +79,9 @@ const failure = (message: string, fields: Record<string, string> = {}): FormResu
 });
 
 /** Servidor falso: guarda lo que se le pidió y responde con versiones nuevas. */
+/** La carpeta del bucket de la cuenta de prueba. */
+const OWNER = "44444444-4444-4444-8444-444444444444";
+
 class FakeApi implements EditorApi {
   content: OwnLinks;
   created: NewLink[] = [];
@@ -154,6 +162,43 @@ class FakeApi implements EditorApi {
 
   mediaSaves: { linkId: string; choice: MediaChoice }[] = [];
 
+  /** Lo que devuelve "Traer vista previa" (o un error, si se lo cambia). */
+  preview: FormResult<{ title: string | null; description: string | null }> = {
+    ok: true,
+    value: { title: "Cómo testeo RLS", description: "Con pgTAP, paso a paso" },
+  };
+  previewed: string[] = [];
+
+  fetchPreview(url: string) {
+    this.previewed.push(url);
+    return Promise.resolve(this.preview);
+  }
+
+  /** jsdom no dibuja en un canvas: la imagen del artículo no se puede re-codificar acá. */
+  fetchPreviewImage(): Promise<FormResult<{ dataUrl: string }>> {
+    return Promise.resolve({ ok: false, message: "sin imagen en jsdom", fields: {}, values: {} });
+  }
+
+  uploadedImages: { id: string; type: string }[] = [];
+
+  setPreviewImage(target: { id: string; version: number }, image: Blob) {
+    this.uploadedImages.push({ id: target.id, type: image.type });
+    return Promise.resolve(
+      this.save(target, { previewImagePath: `${OWNER}/00000000-0000-4000-8000-000000000001.webp` }),
+    );
+  }
+
+  /** Lo que devuelve "¿lo cambió una app?" en un conflicto. */
+  appEdit: { appName: string; editedAt: string } | null = null;
+
+  lastAppEdit() {
+    return Promise.resolve(this.appEdit);
+  }
+
+  removePreviewImage(target: { id: string; version: number }) {
+    return Promise.resolve(this.save(target, { previewImagePath: null }));
+  }
+
   setMedia(linkId: string, choice: MediaChoice): Promise<FormResult<LinkMedia>> {
     this.mediaSaves.push({ linkId, choice });
     if (choice.featuredMode === "pinned" && choice.pinnedVideo === "no-es-un-video") {
@@ -213,6 +258,7 @@ class FakeApi implements EditorApi {
       id: `s-${title.toLowerCase()}`,
       title: title.trim(),
       showTitle: true,
+      label: null,
       visible: true,
       position: this.content.sections.length,
       version: 1,
@@ -305,10 +351,16 @@ class FakeApi implements EditorApi {
   }
 }
 
-function setup(content: OwnLinks, { fakeTimers = false } = {}) {
+function setup(
+  content: OwnLinks,
+  {
+    fakeTimers = false,
+    sectionMark = null,
+  }: { fakeTimers?: boolean; sectionMark?: string | null } = {},
+) {
   if (fakeTimers) vi.useFakeTimers({ shouldAdvanceTime: true });
   const api = new FakeApi(content);
-  render(<Editor api={api} initialContent={content} />);
+  render(<Editor api={api} initialContent={content} sectionMark={sectionMark} />);
   const user = userEvent.setup(
     fakeTimers ? { advanceTimers: (milliseconds) => vi.advanceTimersByTime(milliseconds) } : {},
   );
@@ -327,6 +379,172 @@ async function deleteLink(user: ReturnType<typeof userEvent.setup>, title: strin
 }
 
 describe("Editor · agregar", () => {
+  it("en un artículo, 'Traer vista previa' propone el título y la descripción", async () => {
+    const { api, user } = setup({ sections: [], links: [] });
+    await user.type(screen.getByLabelText("URL"), "https://medium.com/@juedsay/como-testeo-rls");
+    await user.click(screen.getByRole("button", { name: "Traer vista previa" }));
+
+    expect(api.previewed).toEqual(["https://medium.com/@juedsay/como-testeo-rls"]);
+    expect(screen.getByLabelText("Título")).toHaveProperty("value", "Cómo testeo RLS");
+    expect(screen.getByLabelText("Descripción")).toHaveProperty("value", "Con pgTAP, paso a paso");
+    await user.click(screen.getByRole("button", { name: "Agregar link" }));
+    expect(api.created.at(-1)).toMatchObject({
+      title: "Cómo testeo RLS",
+      description: "Con pgTAP, paso a paso",
+    });
+  });
+
+  it("si el sitio no responde, lo dice y no toca lo escrito", async () => {
+    const { api, user } = setup({ sections: [], links: [] });
+    api.preview = { ok: false, message: "El sitio no respondió a tiempo.", fields: {}, values: {} };
+    await user.type(screen.getByLabelText("URL"), "https://medium.com/@juedsay/como-testeo-rls");
+    await user.clear(screen.getByLabelText("Título"));
+    await user.type(screen.getByLabelText("Título"), "Mi nota");
+    await user.click(screen.getByRole("button", { name: "Traer vista previa" }));
+
+    expect(await screen.findByText("El sitio no respondió a tiempo.")).toBeTruthy();
+    expect(screen.getByLabelText("Título")).toHaveProperty("value", "Mi nota");
+  });
+
+  it("si la URL cambia mientras se trae la vista previa, la respuesta se descarta", async () => {
+    const { api, user } = setup({ sections: [], links: [] });
+    let release: () => void = () => undefined;
+    const answer = api.preview;
+    api.fetchPreview = (url: string) => {
+      api.previewed.push(url);
+      return new Promise((resolve) => {
+        release = () => {
+          resolve(answer);
+        };
+      });
+    };
+    await user.type(screen.getByLabelText("URL"), "https://medium.com/@juedsay/como-testeo-rls");
+    await user.click(screen.getByRole("button", { name: "Traer vista previa" }));
+    // Mientras tanto, el dueño la cambia por otro artículo.
+    await user.type(screen.getByLabelText("URL"), "-con-pgtap");
+    release();
+
+    expect(
+      await screen.findByText("La dirección cambió: volvé a traer la vista previa."),
+    ).toBeTruthy();
+    // Lo del artículo anterior no se aplicó.
+    expect(screen.getByLabelText("Título")).not.toHaveProperty("value", "Cómo testeo RLS");
+    expect(screen.getByLabelText("Descripción")).toHaveProperty("value", "");
+  });
+
+  it("un sitio que no es artículo no ofrece la vista previa", async () => {
+    const { user } = setup({ sections: [], links: [] });
+    await user.type(screen.getByLabelText("URL"), "https://plektia.app/");
+    expect(screen.queryByRole("button", { name: "Traer vista previa" })).toBeNull();
+  });
+
+  it("al editar un artículo, la vista previa completa los campos y los guarda", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("nota", { title: "Nota", url: "https://medium.com/@juedsay/una-nota" })],
+    });
+    await user.click(screen.getByRole("button", { name: "Editar Nota" }));
+    await user.click(screen.getByRole("button", { name: "Traer vista previa de Nota" }));
+
+    await waitFor(() => {
+      expect(api.updates.at(-1)?.changes).toEqual({
+        title: "Cómo testeo RLS",
+        description: "Con pgTAP, paso a paso",
+      });
+    });
+  });
+
+  it("al editar, si la URL cambia mientras llega la imagen, no se guarda lo del artículo anterior", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("nota", { title: "Nota", url: "https://medium.com/@juedsay/una-nota" })],
+    });
+    api.preview = {
+      ok: true,
+      value: {
+        title: "Cómo testeo RLS",
+        description: "Con pgTAP, paso a paso",
+        imageUrl: "https://medium.com/imagen.png",
+      } as { title: string; description: string },
+    };
+    // La imagen tarda: responde cuando el test la libera.
+    let releaseImage: () => void = () => undefined;
+    api.fetchPreviewImage = () =>
+      new Promise((resolve) => {
+        releaseImage = () => {
+          resolve({ ok: false, message: "sin imagen", fields: {}, values: {} });
+        };
+      });
+
+    await user.click(screen.getByRole("button", { name: "Editar Nota" }));
+    await user.click(screen.getByRole("button", { name: "Traer vista previa de Nota" }));
+    const urlField = document.querySelector<HTMLInputElement>(
+      '[data-link-id="nota"] input[type="url"]',
+    );
+    if (!urlField) throw new Error("falta el campo URL");
+    await user.type(urlField, "-otra");
+    releaseImage();
+
+    expect(
+      await screen.findByText("La dirección cambió: volvé a traer la vista previa."),
+    ).toBeTruthy();
+    expect(api.updates.some((update) => update.changes.title === "Cómo testeo RLS")).toBe(false);
+  });
+
+  it("con una red, alcanza el usuario: arma la URL, la muestra y recuerda la red", async () => {
+    const { api, user } = setup({ sections: [], links: [] });
+    await user.click(screen.getByRole("button", { name: "Instagram" }));
+
+    const usernameField = screen.getByLabelText("Usuario de Instagram");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(usernameField);
+    });
+    expect(screen.getByLabelText("Título")).toHaveProperty("value", "Instagram");
+    await user.type(usernameField, "@juedsay");
+    expect(screen.getByText("Se va a abrir instagram.com/juedsay")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Agregar link" }));
+
+    expect(api.created.at(-1)).toMatchObject({
+      title: "Instagram",
+      url: "https://www.instagram.com/juedsay",
+    });
+    // Queda en Instagram, vacío y listo para otro.
+    expect(screen.getByRole("button", { name: "Instagram" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByLabelText("Usuario de Instagram")).toHaveProperty("value", "");
+  });
+
+  it("un usuario inválido se explica junto al campo y no llama al servidor", async () => {
+    const { api, user } = setup({ sections: [], links: [] });
+    await user.click(screen.getByRole("button", { name: "GitHub" }));
+    await user.type(screen.getByLabelText("Usuario de GitHub"), "con espacios");
+    await user.click(screen.getByRole("button", { name: "Agregar link" }));
+
+    expect(api.created).toEqual([]);
+    expect(screen.getByText(/no parece un usuario de GitHub/)).toBeTruthy();
+    expect(screen.getByLabelText("Usuario de GitHub").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("en 'Otro link', un perfil pegado se ofrece cargar como su red", async () => {
+    const { user } = setup({ sections: [], links: [] });
+    await user.type(screen.getByLabelText("URL"), "https://www.tiktok.com/@juedsay");
+    await user.click(screen.getByRole("button", { name: "Cargarlo como TikTok" }));
+
+    expect(screen.getByLabelText("Usuario de TikTok")).toHaveProperty("value", "juedsay");
+    expect(screen.getByText("Se va a abrir tiktok.com/@juedsay")).toBeTruthy();
+  });
+
+  it("'Más…' muestra el resto de las redes y pasa el foco a la primera", async () => {
+    const { user } = setup({ sections: [], links: [] });
+    expect(screen.queryByRole("button", { name: "LinkedIn" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Más…" }));
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Kick" }));
+    await user.click(screen.getByRole("button", { name: "LinkedIn" }));
+    expect(screen.getByText("linkedin.com/in/")).toBeTruthy();
+  });
+
   it("propone el título desde la URL y lo agrega en su sección", async () => {
     const { api, user } = setup({ sections: [REDES], links: [] });
 
@@ -341,6 +559,7 @@ describe("Editor · agregar", () => {
         title: "Instagram",
         url: "https://www.instagram.com/juedsay/",
         sectionId: "s-redes",
+        kind: null,
       },
     ]);
     const redes = screen.getByRole("region", { name: "Redes" });
@@ -365,7 +584,7 @@ describe("Editor · agregar", () => {
       expect(editorStatus()).toBe("GitHub: agregado");
     });
     expect(api.created).toHaveLength(1);
-    expect(screen.getAllByText("GitHub")).toHaveLength(1);
+    expect(screen.getAllByText("GitHub", { selector: LINK_TITLE })).toHaveLength(1);
   });
 
   it("reintentar tras un error va con el mismo id; el link siguiente, con otro", async () => {
@@ -550,6 +769,246 @@ describe("Editor · mostrar u ocultar", () => {
   });
 });
 
+describe("Editor · editado desde una app", () => {
+  it("en un conflicto, dice qué app conectada cambió el link", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    api.appEdit = {
+      appName: "Claude",
+      editedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+    };
+    api.nextFailure = failure(errorMessage("conflict"));
+    await user.click(screen.getByRole("button", { name: "Ocultar Twitch" }));
+
+    expect(await screen.findByText(/Lo cambió «Claude» hace 2 min/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Recargar" })).toBeTruthy();
+  });
+
+  it.each([
+    [10_000, "hace un momento"],
+    [90 * 60_000, "hace 1 h"],
+  ])("hace %i ms se dice '%s'", async (ago, label) => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    api.appEdit = { appName: "Claude", editedAt: new Date(Date.now() - ago).toISOString() };
+    api.nextFailure = failure(errorMessage("conflict"));
+    await user.click(screen.getByRole("button", { name: "Ocultar Twitch" }));
+    expect(await screen.findByText(new RegExp(`Lo cambió «Claude» ${label}`))).toBeTruthy();
+  });
+
+  it("si no fue una app, queda el aviso de siempre", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    api.nextFailure = failure(errorMessage("conflict"));
+    await user.click(screen.getByRole("button", { name: "Ocultar Twitch" }));
+
+    expect(await screen.findByRole("button", { name: "Recargar" })).toBeTruthy();
+    expect(screen.queryByText(/Lo cambió/)).toBeNull();
+  });
+});
+
+describe("Editor · dónde se ve", () => {
+  it("pasa un link a la fila de íconos, lo marca y lo anuncia", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.click(screen.getByRole("radio", { name: /^Como ícono/ }));
+
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Twitch: como ícono");
+    });
+    expect(api.updates.at(-1)?.changes).toEqual({ placement: "icon" });
+    expect(screen.getByText("Ícono")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^Como ícono/ })).toHaveProperty("checked", true);
+  });
+
+  it("elegir dónde se ve justo después de escribir espera el guardado: no da conflicto", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    // El servidor responde el primer guardado recién cuando el test lo libera.
+    let releaseSave: () => void = () => undefined;
+    const saveNow = api.update.bind(api);
+    let held = false;
+    api.update = (target, changes) => {
+      if (held) return saveNow(target, changes);
+      held = true;
+      return new Promise((resolve) => {
+        releaseSave = () => {
+          void saveNow(target, changes).then(resolve);
+        };
+      });
+    };
+
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.type(document.activeElement as HTMLElement, " TV");
+    // Elegir la ubicación saca el foco del título: arranca el guardado del texto.
+    await user.click(screen.getByRole("radio", { name: /^Como ícono/ }));
+    releaseSave();
+
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Twitch TV: como ícono");
+    });
+    expect(api.updates.map((update) => [update.version, update.changes])).toEqual([
+      [1, { title: "Twitch TV" }],
+      [2, { placement: "icon" }],
+    ]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("si el guardado en curso da un error de campo, el cambio en fila no lo esconde", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    let releaseSave: () => void = () => undefined;
+    const saveNow = api.update.bind(api);
+    let held = false;
+    api.update = (target, changes) => {
+      if (held) return saveNow(target, changes);
+      held = true;
+      return new Promise((resolve) => {
+        releaseSave = () => {
+          void saveNow(target, changes).then(resolve);
+        };
+      });
+    };
+
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.type(document.activeElement as HTMLElement, " TV");
+    await user.click(screen.getByRole("radio", { name: /^Como ícono/ }));
+    api.nextFailure = {
+      ok: false,
+      message: "Revisá los campos marcados.",
+      fields: { title: "El título es muy largo." },
+      values: {},
+    };
+    releaseSave();
+
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Twitch: como ícono");
+    });
+    // El título sigue marcado: lo escrito no se guardó y hay que corregirlo.
+    expect(screen.getByText("El título es muy largo.")).toBeTruthy();
+    expect(document.querySelector('[data-link-id="twitch"] [aria-invalid="true"]')).not.toBeNull();
+  });
+
+  it("destaca un link arriba de todo, lo marca y lo anuncia", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.click(screen.getByRole("radio", { name: /^Arriba de todo/ }));
+
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Twitch: arriba de todo");
+    });
+    expect(api.updates.at(-1)?.changes).toEqual({ highlight: "top" });
+    expect(screen.getByText("Arriba")).toBeTruthy();
+  });
+
+  it("con 3 arriba de todo, explica el límite en lugar del mensaje general", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    api.nextFailure = {
+      ok: false,
+      message: errorMessage("limit_reached"),
+      fields: {},
+      values: {},
+    };
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.click(screen.getByRole("radio", { name: /^Arriba de todo/ }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Ya tenés 3 links arriba de todo",
+    );
+  });
+
+  it("un link que es solo ícono no se puede destacar", async () => {
+    const { user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch", placement: "icon" })],
+    });
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+
+    // El fieldset deshabilitado deshabilita sus opciones.
+    expect(screen.getByRole("radio", { name: /^Arriba de todo/ }).matches(":disabled")).toBe(true);
+    expect(screen.getByText("Solo se destaca un link que está en la lista.")).toBeTruthy();
+  });
+
+  it("fija el tipo del link, y 'Automático' vuelve a deducirlo de la URL", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("blog", { title: "Mi nota", url: "https://plektia.app/" })],
+    });
+    await user.click(screen.getByRole("button", { name: "Editar Mi nota" }));
+    const kind = screen.getByRole("combobox", { name: "Tipo de Mi nota" });
+    expect(kind).toHaveProperty("value", "");
+    expect(within(kind).getByRole("option", { name: "Automático (Sitio)" })).toBeTruthy();
+
+    await user.selectOptions(kind, "article");
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Mi nota: artículo");
+    });
+    expect(api.updates.at(-1)?.changes).toEqual({ kind: "article" });
+
+    await user.selectOptions(kind, "");
+    await waitFor(() => {
+      expect(api.updates.at(-1)?.changes).toEqual({ kind: null });
+    });
+  });
+
+  it("un artículo con imagen la muestra al editarlo, y 'Sacar imagen' la saca", async () => {
+    const { user } = setup({
+      sections: [REDES],
+      links: [
+        link("nota", {
+          title: "Nota",
+          url: "https://medium.com/@juedsay/una-nota",
+          previewImagePath: `${OWNER}/00000000-0000-4000-8000-000000000009.webp`,
+        }),
+      ],
+    });
+    await user.click(screen.getByRole("button", { name: "Editar Nota" }));
+    expect(screen.getByRole("img", { name: "Imagen de la vista previa de Nota" })).toHaveProperty(
+      "src",
+      expect.stringContaining(`/link-previews/${OWNER}/`) as unknown,
+    );
+    await user.click(screen.getByRole("button", { name: "Sacar imagen de Nota" }));
+
+    await waitFor(() => {
+      expect(editorStatus()).toBe("Nota: imagen sacada");
+    });
+    expect(screen.queryByRole("img", { name: "Imagen de la vista previa de Nota" })).toBeNull();
+  });
+
+  it("elegir el lugar que ya tiene no llama al servidor", async () => {
+    const { api, user } = setup({
+      sections: [REDES],
+      links: [link("twitch", { title: "Twitch" })],
+    });
+    await user.click(screen.getByRole("button", { name: "Editar Twitch" }));
+    await user.click(screen.getByRole("radio", { name: /^En la lista/ }));
+
+    expect(api.updates).toEqual([]);
+  });
+});
+
+/** Los títulos de los links del editor (los botones de redes repiten sus nombres). */
+const LINK_TITLE = ".editor-link-title";
+
 /** El id del elemento con foco (el campo recién abierto). */
 function focusedId(): string {
   return document.activeElement?.id ?? "";
@@ -560,7 +1019,7 @@ describe("Editor · borrar y deshacer", () => {
     const { api, user } = setup(TWO_LINKS, { fakeTimers: true });
     await deleteLink(user, "Twitch");
 
-    expect(screen.queryByText("Twitch")).toBeNull();
+    expect(screen.queryByText("Twitch", { selector: LINK_TITLE })).toBeNull();
     expect(screen.getByText("Twitch borrado")).toBeTruthy();
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "Editar YouTube" }));
@@ -600,7 +1059,7 @@ describe("Editor · borrar y deshacer", () => {
     await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS * 2);
     expect(api.deleted).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Deshacer" }));
-    expect(screen.getByText("Twitch")).toBeTruthy();
+    expect(screen.getByText("Twitch", { selector: LINK_TITLE })).toBeTruthy();
   });
 
   it("si se cierra la pestaña durante los 6 s, el borrado sale igual (keepalive)", async () => {
@@ -853,6 +1312,47 @@ describe("Editor · secciones", () => {
     });
   });
 
+  it("el rótulo solo aparece si el estilo numera las secciones", async () => {
+    const { user } = setup(CONTENT);
+    await user.click(screen.getByRole("button", { name: "Opciones de la sección Redes" }));
+    expect(screen.queryByRole("textbox", { name: "Rótulo" })).toBeNull();
+  });
+
+  it("el rótulo se guarda al salir, se deshace, y vacío vuelve al del estilo", async () => {
+    const { api, user } = setup(CONTENT, { sectionMark: "Lado A" });
+    await user.click(screen.getByRole("button", { name: "Opciones de la sección Redes" }));
+    const label = screen.getByRole("textbox", { name: "Rótulo" });
+    expect(label.getAttribute("placeholder")).toBe("Lado A");
+
+    await user.type(label, "  Cara 1 ");
+    await user.tab();
+    await waitFor(() => {
+      expect(api.content.sections[0]?.label).toBe("Cara 1");
+    });
+    // Salir otra vez sin cambios no manda nada (idempotente).
+    const updates = api.sectionUpdates;
+    await user.click(label);
+    await user.tab();
+    expect(api.sectionUpdates).toBe(updates);
+
+    await user.click(screen.getByRole("button", { name: "Deshacer" }));
+    await waitFor(() => {
+      expect(api.content.sections[0]?.label).toBeNull();
+    });
+
+    await user.clear(label);
+    await user.type(label, "Cara 2");
+    await user.tab();
+    await waitFor(() => {
+      expect(api.content.sections[0]?.label).toBe("Cara 2");
+    });
+    await user.clear(label);
+    await user.tab();
+    await waitFor(() => {
+      expect(api.content.sections[0]?.label).toBeNull();
+    });
+  });
+
   it("'Bajar sección' la mueve y manda el orden completo", async () => {
     const { user } = setup(CONTENT);
     await user.click(screen.getByRole("button", { name: "Opciones de la sección Redes" }));
@@ -901,7 +1401,7 @@ describe("Editor · secciones", () => {
     await user.click(screen.getByRole("button", { name: "Deshacer" }));
 
     expect(sectionTitles()).toEqual(["Redes", "Proyectos", "Sin sección"]);
-    expect(screen.getByText("Instagram")).toBeTruthy();
+    expect(screen.getByText("Instagram", { selector: LINK_TITLE })).toBeTruthy();
   });
 
   it("si se cierra la pestaña durante los 6 s, el borrado de la sección sale igual", async () => {

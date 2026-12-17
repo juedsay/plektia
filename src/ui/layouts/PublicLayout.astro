@@ -9,16 +9,23 @@ import Footer from "@/ui/components/Footer.astro";
 import Seo from "@/ui/components/Seo.astro";
 import ShareDialog from "@/ui/components/ShareDialog.astro";
 import Topbar from "@/ui/components/Topbar.astro";
-import type { ColorMode } from "@/domain/page";
+import type { Accent, ColorMode, NameFont } from "@/domain/page";
+import type { Theme } from "@/domain/theme";
+import { styleHash, THEME_INLINE_STYLES } from "@/ui/styles/themes/inline";
 
 interface Props {
   title: string;
   description: string;
   /** URL canónica absoluta; se omite en páginas que no deben indexarse (404). */
   canonical?: URL | undefined;
-  theme?: "tecnico";
+  /** La variante de estilo (SPEC-styles); su hoja va en línea solo si la usa. */
+  theme?: Theme;
   /** Claro, oscuro o el del dispositivo de quien visita (SPEC-appearance). */
   mode?: ColorMode;
+  /** Acento curado de la página (SPEC-appearance, 36a). */
+  accent?: Accent;
+  /** Tipografía de los nombres (SPEC-appearance, 36c): se precarga solo esa. */
+  nameFont?: NameFont;
   type?: "website" | "profile";
   structuredData?: Record<string, unknown> | undefined;
   share?: boolean;
@@ -40,6 +47,8 @@ const {
   canonical,
   theme = "tecnico",
   mode = "auto",
+  accent = "hueso",
+  nameFont = "bricolage",
   type,
   structuredData,
   share = true,
@@ -48,6 +57,8 @@ const {
   preview = false,
   publicUrl,
 } = Astro.props;
+const themeStyle = THEME_INLINE_STYLES[theme];
+if (themeStyle) Astro.csp?.insertStyleHash(styleHash(themeStyle));
 // Se comparte la URL canónica (sin query strings); si no hay, la pública indicada
 // o, en último caso, la de la página.
 const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.url)).href;
@@ -68,7 +79,14 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
       <meta name="theme-color" content={mode === "light" ? "#f5f4ef" : "#121315"} />
     )}
     {preview && <base target="_blank" />}
-    <Font cssVariable="--font-brand" preload />
+    {/* La marca queda declarada (botones y títulos del sitio) y se precarga si nombra la página. */}
+    {/* En Bitmap se precarga solo la pixelada (pinta el nombre): a lo sumo una por página. */}
+    <Font cssVariable="--font-brand" preload={nameFont === "bricolage" && theme !== "bitmap"} />
+    {nameFont === "fraunces" && <Font cssVariable="--font-fraunces" preload={theme !== "bitmap"} />}
+    {nameFont === "nunito" && <Font cssVariable="--font-nunito" preload={theme !== "bitmap"} />}
+    {nameFont === "space_mono" && (
+      <Font cssVariable="--font-space-mono" preload={theme !== "bitmap"} />
+    )}
     <Seo
       title={title}
       description={description}
@@ -76,9 +94,13 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
       type={type}
       structuredData={structuredData}
     />
+    {themeStyle && <style is:inline set:html={THEME_INLINE_STYLES[theme]} />}
+    {/* Lado A / B escribe sus títulos a mano: la fuente se declara solo ahí. */}
+    {theme === "cassette" && <Font cssVariable="--font-hand" />}
+    {theme === "bitmap" && <Font cssVariable="--font-pixel" preload />}
     <slot name="head" />
   </head>
-  <body data-theme={theme} data-mode={mode}>
+  <body data-theme={theme} data-mode={mode} data-accent={accent} data-name-font={nameFont}>
     <div class:list={["page", { "is-wide": width === "wide" }]}>
       <Topbar share={share} siteNav={width === "wide"} />
       <main>
@@ -93,6 +115,7 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
         title={title}
         name={sharePreview?.name ?? "Plektia"}
         brand={sharePreview?.brand ?? !sharePreview}
+        qr={Boolean(sharePreview)}
       />
     )}
     <script>

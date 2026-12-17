@@ -1,3 +1,4 @@
+import type { LinkHighlight, LinkKind, LinkPlacement } from "@/domain/link-presentation";
 import type { Link, OwnLinks, Section } from "@/application/ports/link-repository";
 import { socialProfileFor } from "@/ui/view/social-profile";
 
@@ -83,13 +84,20 @@ export function changedFields(
   return changes;
 }
 
+/** El rótulo como se guarda: recortado, y vacío es el automático (`null`). */
+function labelOrAutomatic(label: string | null): string | null {
+  const trimmed = label?.trim() ?? "";
+  return trimmed === "" ? null : trimmed;
+}
+
 /** Si aplicar estos cambios deja la sección igual (por ejemplo, ocultar una ya oculta). */
 export function changesNothing(
   section: Section,
-  changes: { title?: string; showTitle?: boolean; visible?: boolean },
+  changes: { title?: string; showTitle?: boolean; visible?: boolean; label?: string | null },
 ): boolean {
   return (
     (changes.title === undefined || changes.title.trim() === section.title) &&
+    (changes.label === undefined || labelOrAutomatic(changes.label) === section.label) &&
     (changes.showTitle === undefined || changes.showTitle === section.showTitle) &&
     (changes.visible === undefined || changes.visible === section.visible)
   );
@@ -106,17 +114,31 @@ export function removeLink(content: OwnLinks, id: string): OwnLinks {
 export function inverseChanges(
   before: Link,
   after: Link,
-): Partial<{ title: string; url: string; description: string | null; visible: boolean }> {
+): Partial<{
+  title: string;
+  url: string;
+  description: string | null;
+  visible: boolean;
+  placement: LinkPlacement;
+  highlight: LinkHighlight;
+  kind: LinkKind | null;
+}> {
   const changes: Partial<{
     title: string;
     url: string;
     description: string | null;
     visible: boolean;
+    placement: LinkPlacement;
+    highlight: LinkHighlight;
+    kind: LinkKind | null;
   }> = {};
   if (before.title !== after.title) changes.title = before.title;
   if (before.url !== after.url) changes.url = before.url;
   if (before.description !== after.description) changes.description = before.description;
   if (before.visible !== after.visible) changes.visible = before.visible;
+  if (before.placement !== after.placement) changes.placement = before.placement;
+  if (before.highlight !== after.highlight) changes.highlight = before.highlight;
+  if (before.kind !== after.kind) changes.kind = before.kind;
   return changes;
 }
 

@@ -12,6 +12,9 @@ const page: PublicPage = {
   avatarPath: null,
   theme: "tecnico",
   colorMode: "auto",
+  accent: "hueso",
+  linkShape: "rows",
+  nameFont: "bricolage",
   sections: [],
   unsectionedLinks: [],
 };

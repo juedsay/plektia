@@ -182,10 +182,14 @@ export type Database = {
         Row: {
           created_at: string;
           description: string | null;
+          highlight: Database["public"]["Enums"]["link_highlight"];
           id: string;
+          kind: Database["public"]["Enums"]["link_kind"] | null;
           owner_id: string;
           page_id: string;
+          placement: Database["public"]["Enums"]["link_placement"];
           position: number;
+          preview_image_path: string | null;
           provider: Database["public"]["Enums"]["link_provider"];
           provider_handle: string | null;
           section_id: string | null;
@@ -200,10 +204,14 @@ export type Database = {
         Insert: {
           created_at?: string;
           description?: string | null;
+          highlight?: Database["public"]["Enums"]["link_highlight"];
           id?: string;
+          kind?: Database["public"]["Enums"]["link_kind"] | null;
           owner_id?: string;
           page_id: string;
+          placement?: Database["public"]["Enums"]["link_placement"];
           position?: number;
+          preview_image_path?: string | null;
           provider?: Database["public"]["Enums"]["link_provider"];
           provider_handle?: string | null;
           section_id?: string | null;
@@ -217,10 +225,14 @@ export type Database = {
         Update: {
           created_at?: string;
           description?: string | null;
+          highlight?: Database["public"]["Enums"]["link_highlight"];
           id?: string;
+          kind?: Database["public"]["Enums"]["link_kind"] | null;
           owner_id?: string;
           page_id?: string;
+          placement?: Database["public"]["Enums"]["link_placement"];
           position?: number;
+          preview_image_path?: string | null;
           provider?: Database["public"]["Enums"]["link_provider"];
           provider_handle?: string | null;
           section_id?: string | null;
@@ -299,6 +311,7 @@ export type Database = {
       };
       pages: {
         Row: {
+          accent: Database["public"]["Enums"]["accent_color"];
           avatar_path: string | null;
           bio: string | null;
           color_mode: Database["public"]["Enums"]["color_mode"];
@@ -306,6 +319,8 @@ export type Database = {
           display_name: string;
           handle: string;
           id: string;
+          link_shape: Database["public"]["Enums"]["link_shape"];
+          name_font: Database["public"]["Enums"]["name_font"];
           owner_id: string;
           show_handle: boolean;
           theme: Database["public"]["Enums"]["profile_theme"];
@@ -313,6 +328,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          accent?: Database["public"]["Enums"]["accent_color"];
           avatar_path?: string | null;
           bio?: string | null;
           color_mode?: Database["public"]["Enums"]["color_mode"];
@@ -320,12 +336,15 @@ export type Database = {
           display_name: string;
           handle: string;
           id?: string;
+          link_shape?: Database["public"]["Enums"]["link_shape"];
+          name_font?: Database["public"]["Enums"]["name_font"];
           owner_id?: string;
           show_handle?: boolean;
           theme?: Database["public"]["Enums"]["profile_theme"];
           updated_at?: string;
         };
         Update: {
+          accent?: Database["public"]["Enums"]["accent_color"];
           avatar_path?: string | null;
           bio?: string | null;
           color_mode?: Database["public"]["Enums"]["color_mode"];
@@ -333,6 +352,8 @@ export type Database = {
           display_name?: string;
           handle?: string;
           id?: string;
+          link_shape?: Database["public"]["Enums"]["link_shape"];
+          name_font?: Database["public"]["Enums"]["name_font"];
           owner_id?: string;
           show_handle?: boolean;
           theme?: Database["public"]["Enums"]["profile_theme"];
@@ -416,6 +437,7 @@ export type Database = {
         Row: {
           created_at: string;
           id: string;
+          label: string | null;
           owner_id: string;
           page_id: string;
           position: number;
@@ -429,6 +451,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           id?: string;
+          label?: string | null;
           owner_id?: string;
           page_id: string;
           position?: number;
@@ -441,6 +464,7 @@ export type Database = {
         Update: {
           created_at?: string;
           id?: string;
+          label?: string | null;
           owner_id?: string;
           page_id?: string;
           position?: number;
@@ -537,11 +561,14 @@ export type Database = {
     Views: {
       public_page_v: {
         Row: {
+          accent: Database["public"]["Enums"]["accent_color"] | null;
           avatar_path: string | null;
           bio: string | null;
           color_mode: Database["public"]["Enums"]["color_mode"] | null;
           display_name: string | null;
           handle: string | null;
+          link_shape: Database["public"]["Enums"]["link_shape"] | null;
+          name_font: Database["public"]["Enums"]["name_font"] | null;
           sections: Json | null;
           show_handle: boolean | null;
           theme: Database["public"]["Enums"]["profile_theme"] | null;
@@ -575,8 +602,8 @@ export type Database = {
         Args: { p_error: string; p_external_id: string; p_handle: string; p_provider: string };
         Returns: undefined;
       };
-      ingest_consume_quota: {
-        Args: { p_daily_limit: number; p_provider: string; p_units: number };
+      ingest_consume_quota_from: {
+        Args: { p_buckets: string[]; p_limits: number[]; p_units: number };
         Returns: boolean;
       };
       ingest_contact_message: {
@@ -594,6 +621,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      ingest_exhaust_quota: { Args: { p_bucket: string; p_limit: number }; Returns: undefined };
       ingest_featured: {
         Args: {
           p_duration_s: number;
@@ -636,6 +664,7 @@ export type Database = {
           channel_checked_at: string;
           channel_id: string;
           handle: string;
+          live_checked_at: string;
           provider: string;
         }[];
       };
@@ -649,6 +678,10 @@ export type Database = {
         }[];
       };
       ingest_purge_stats: { Args: Record<PropertyKey, never>; Returns: undefined };
+      ingest_quota_remaining: {
+        Args: { p_buckets: string[]; p_limits: number[] };
+        Returns: number;
+      };
       ingest_release_lock: { Args: { p_job: string }; Returns: undefined };
       ingest_try_lock: { Args: { p_job: string; p_seconds: number }; Returns: boolean };
       link_featured: { Args: { p_link_id: string }; Returns: Json };
@@ -658,6 +691,7 @@ export type Database = {
         Args: {
           p_description: string;
           p_id: string;
+          p_kind?: Database["public"]["Enums"]["link_kind"];
           p_page: string;
           p_provider: Database["public"]["Enums"]["link_provider"];
           p_provider_handle: string;
@@ -670,10 +704,14 @@ export type Database = {
         Returns: {
           created_at: string;
           description: string | null;
+          highlight: Database["public"]["Enums"]["link_highlight"];
           id: string;
+          kind: Database["public"]["Enums"]["link_kind"] | null;
           owner_id: string;
           page_id: string;
+          placement: Database["public"]["Enums"]["link_placement"];
           position: number;
+          preview_image_path: string | null;
           provider: Database["public"]["Enums"]["link_provider"];
           provider_handle: string | null;
           section_id: string | null;
@@ -702,6 +740,7 @@ export type Database = {
         Returns: {
           created_at: string;
           id: string;
+          label: string | null;
           owner_id: string;
           page_id: string;
           position: number;
@@ -725,6 +764,13 @@ export type Database = {
       mcp_delete_section: {
         Args: { p_confirm_title: string; p_id: string; p_page: string; p_version: number };
         Returns: undefined;
+      };
+      mcp_last_edit: {
+        Args: { p_target: string };
+        Returns: {
+          client_name: string;
+          edited_at: string;
+        }[];
       };
       mcp_move_links: {
         Args: { p_ids: string[]; p_page: string; p_section: string; p_versions: number[] };
@@ -766,10 +812,14 @@ export type Database = {
         Returns: {
           created_at: string;
           description: string | null;
+          highlight: Database["public"]["Enums"]["link_highlight"];
           id: string;
+          kind: Database["public"]["Enums"]["link_kind"] | null;
           owner_id: string;
           page_id: string;
+          placement: Database["public"]["Enums"]["link_placement"];
           position: number;
+          preview_image_path: string | null;
           provider: Database["public"]["Enums"]["link_provider"];
           provider_handle: string | null;
           section_id: string | null;
@@ -790,6 +840,7 @@ export type Database = {
       mcp_update_page: {
         Args: { p_changes: Json; p_page: string };
         Returns: {
+          accent: Database["public"]["Enums"]["accent_color"];
           avatar_path: string | null;
           bio: string | null;
           color_mode: Database["public"]["Enums"]["color_mode"];
@@ -797,6 +848,8 @@ export type Database = {
           display_name: string;
           handle: string;
           id: string;
+          link_shape: Database["public"]["Enums"]["link_shape"];
+          name_font: Database["public"]["Enums"]["name_font"];
           owner_id: string;
           show_handle: boolean;
           theme: Database["public"]["Enums"]["profile_theme"];
@@ -814,6 +867,7 @@ export type Database = {
         Returns: {
           created_at: string;
           id: string;
+          label: string | null;
           owner_id: string;
           page_id: string;
           position: number;
@@ -839,16 +893,51 @@ export type Database = {
         };
         Returns: undefined;
       };
+      owner_read_allowed: { Args: Record<PropertyKey, never>; Returns: boolean };
+      page_link_clicks: {
+        Args: { p_from: string; p_page: string; p_to: string };
+        Returns: {
+          clicks: number;
+          link_id: string;
+          title: string;
+        }[];
+      };
+      page_stats_breakdown: {
+        Args: { p_from: string; p_page: string; p_to: string };
+        Returns: {
+          clicks: number;
+          dimension: string;
+          value: string;
+          views: number;
+        }[];
+      };
       reorder_sections: {
         Args: { expected_versions: number[]; ids: string[]; target_page: string };
         Returns: undefined;
       };
     };
     Enums: {
+      accent_color:
+        "hueso" | "coral" | "ambar" | "cielo" | "lavanda" | "rosa" | "turquesa" | "arena";
       color_mode: "auto" | "dark" | "light";
+      link_highlight: "none" | "accent" | "top";
+      link_kind: "social" | "article" | "video" | "site";
+      link_placement: "list" | "icon" | "both";
       link_provider:
         "generic" | "youtube" | "twitch" | "kick" | "whatsapp" | "github" | "instagram";
-      profile_theme: "tecnico";
+      link_shape: "rows" | "cards" | "pills";
+      name_font: "bricolage" | "fraunces" | "nunito" | "space_mono";
+      profile_theme:
+        | "tecnico"
+        | "punto"
+        | "cassette"
+        | "corcho"
+        | "subte"
+        | "pedalera"
+        | "bitmap"
+        | "lomo"
+        | "manual"
+        | "sumario";
       user_role: "owner" | "member";
     };
     CompositeTypes: {
@@ -961,9 +1050,26 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      accent_color: ["hueso", "coral", "ambar", "cielo", "lavanda", "rosa", "turquesa", "arena"],
       color_mode: ["auto", "dark", "light"],
+      link_highlight: ["none", "accent", "top"],
+      link_kind: ["social", "article", "video", "site"],
+      link_placement: ["list", "icon", "both"],
       link_provider: ["generic", "youtube", "twitch", "kick", "whatsapp", "github", "instagram"],
-      profile_theme: ["tecnico"],
+      link_shape: ["rows", "cards", "pills"],
+      name_font: ["bricolage", "fraunces", "nunito", "space_mono"],
+      profile_theme: [
+        "tecnico",
+        "punto",
+        "cassette",
+        "corcho",
+        "subte",
+        "pedalera",
+        "bitmap",
+        "lomo",
+        "manual",
+        "sumario",
+      ],
       user_role: ["owner", "member"],
     },
   },

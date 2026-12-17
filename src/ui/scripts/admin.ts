@@ -9,6 +9,55 @@ document.querySelector<HTMLElement>(".admin-main .alert:not([hidden])")?.focus()
 const workspace = document.querySelector<HTMLElement>("[data-workspace]");
 if (workspace) connectLivePreview(workspace);
 
+// Acento, forma y tipografía siguen al estilo elegido (/admin/page).
+const themeOptions = document.querySelector<HTMLFormElement>("form[data-theme-options]");
+if (themeOptions) {
+  void import("@/ui/scripts/theme-options").then(({ connectThemeOptions }) => {
+    connectThemeOptions(themeOptions);
+  });
+}
+
+// Avisa los cambios sin guardar y deja descartarlos.
+if (themeOptions) {
+  void import("@/ui/scripts/unsaved-changes").then(({ connectUnsavedChanges }) => {
+    connectUnsavedChanges(themeOptions);
+  });
+}
+
+// En el celular, la vista previa de la pantalla Página es una hoja.
+const sheetWorkspace = document.querySelector<HTMLElement>(
+  "[data-workspace]:has([data-preview-sheet])",
+);
+if (sheetWorkspace) {
+  void import("@/ui/scripts/preview-sheet").then(({ connectPreviewSheet }) => {
+    connectPreviewSheet(sheetWorkspace);
+  });
+}
+
+// Atajos a las partes de la pantalla Página: marcan dónde se está.
+const shortcuts = document.querySelector<HTMLElement>("[data-section-shortcuts]");
+if (shortcuts) {
+  void import("@/ui/scripts/section-shortcuts").then(({ connectSectionShortcuts }) => {
+    connectSectionShortcuts(shortcuts);
+  });
+}
+
+// Y cada cambio se ve en la vista previa antes de guardar.
+const draftFrame = document.querySelector<HTMLIFrameElement>("iframe[data-draft-preview]");
+if (themeOptions && draftFrame) {
+  void import("@/ui/scripts/draft-preview").then(({ connectDraftPreview }) => {
+    connectDraftPreview(themeOptions, draftFrame);
+  });
+}
+
+// Código QR de la página (Inicio): descarga también en PNG.
+const qr = document.querySelector<HTMLElement>("[data-qr]");
+if (qr) {
+  void import("@/ui/scripts/qr-download").then(({ connectQrDownload }) => {
+    connectQrDownload(qr);
+  });
+}
+
 // El editor del avatar solo se carga en la pantalla que lo tiene (/admin/page).
 const avatarEditor = document.querySelector<HTMLElement>("[data-avatar-editor]");
 if (avatarEditor) {

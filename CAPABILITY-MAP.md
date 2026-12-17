@@ -57,6 +57,25 @@ platform → identity → links → public-page ┼→ click-analytics
 4. `live-status` → **tercera entrega**: punto rojo y último video
 5. `mcp-server` y `click-analytics`
 
+## Estilos propios (propuesto 2026-12-05)
+
+Línea nueva, en este orden. Cada módulo tiene su `SPEC-<id>.md` cuando le toca; por ahora solo
+existe [`SPEC-custom-styles.md`](SPEC-custom-styles.md).
+
+| Id | Responsabilidad | Depende de |
+|---|---|---|
+| `custom-styles` | Formato de un estilo propio (base + tokens), editor manual y "Mis estilos" (hasta 20 por cuenta) | `styles`, `admin-panel` |
+| `ai-styles` | Generar un estilo con IA (texto e imagen de referencia) con la clave propia del usuario, sin guardarla: Claude desde el navegador, ChatGPT por el Worker | `custom-styles` |
+| `style-sharing` | Compartir con aprobación de la Admin, galería solo para miembros, copiar el estilo de otro a la cuenta propia (no se vuelve a publicar) | `custom-styles` |
+| `style-showcase` | Vidriera pública con ejemplos elegidos por la Admin; ver más pide registrarse | `style-sharing` |
+| `style-marketplace` | Venta de estilos: pagos, comisión, impuestos, reembolsos y seguridad. Spec propia antes de abrir la app a más usuarios | `style-sharing` |
+
+```
+custom-styles ─┬→ ai-styles
+               └→ style-sharing ─┬→ style-showcase
+                                 └→ style-marketplace
+```
+
 ## Hoja de ruta (después de la v1)
 
 | Versión | Idea | Notas |
@@ -76,4 +95,4 @@ platform → identity → links → public-page ┼→ click-analytics
 - Multiusuario abierto (registro público). El modelo de datos ya lo soporta; solo falta abrir el registro.
 - Kick, TikTok, Instagram live.
 - Filtros por etiqueta en la página pública (los datos ya existen).
-- Temas personalizables por usuario.
+- Temas personalizables por usuario (pasa a la línea "Estilos propios", arriba).

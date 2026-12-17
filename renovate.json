@@ -10,9 +10,14 @@
   "timezone": "America/Argentina/Buenos_Aires",
   "schedule": ["before 9am on monday"],
   "rangeStrategy": "pin",
-  "minimumReleaseAge": "3 days",
+  "minimumReleaseAge": "14 days",
   "lockFileMaintenance": { "enabled": true },
   "packageRules": [
+    {
+      "description": "engines.node declara qué Node acepta el proyecto: sigue siendo un rango (la versión exacta va en .nvmrc).",
+      "matchDepTypes": ["engines"],
+      "rangeStrategy": "replace"
+    },
     {
       "description": "Las majors esperan aprobación en el Dependency Dashboard (SPEC-platform: preguntar antes).",
       "matchUpdateTypes": ["major"],
@@ -27,6 +32,13 @@
       "description": "ADR 0002: @astrojs/check todavía no soporta TypeScript 7.",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7"
+    },
+    {
+      "description": "GHCR no da la fecha de publicación de las imágenes, así que la espera de dos semanas no se puede medir y Renovate las retendría para siempre: la de gitleaks se propone sin esa fecha, pero solo con aprobación en el Dependency Dashboard.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/**"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "dependencyDashboardApproval": true
     },
     {
       "groupName": "astro",
