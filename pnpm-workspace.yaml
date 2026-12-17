@@ -1,9 +1,23 @@
 allowBuilds:
   esbuild: true
   workerd: true
+# Una versión se instala recién con dos semanas de publicada (20160 minutos);
+# Renovate espera lo mismo. Las excepciones van abajo, con su motivo.
+minimumReleaseAge: 20160
 minimumReleaseAgeExclude:
   - prettier@3.9.10
+  # Parche de seguridad de cross-spawn (ver overrides). Excepción a la regla de
+  # dos semanas aprobada el 2026-12-06.
+  - cross-spawn@7.1.2
 overrides:
+  # Aviso crítico GHSA-p4f5-76q4-ffq7 (servidor de desarrollo expuesto a la red):
+  # astro y el plugin de Cloudflare traían 8.3.4. 8.3.8 es del 2026-11-11.
+  vite: 8.3.8
+  # rolldown 1.2.19 (con vite 8.3.8) pide @emnapi 2.0.0-beta.2 para su binario
+  # wasm, y pnpm lo reusaba para el compilador wasm de Astro, que con la beta
+  # rompe `astro check`. Se quedan en la estable que ya estaba.
+  "@emnapi/runtime": 1.11.3
+  "@emnapi/core": 1.11.3
   # @dnd-kit/react (pre-1.0) pide sus paquetes internos con ^0.5.0: se fijan
   # todos en la versión auditada (procedencia firmada, más de dos semanas).
   "@dnd-kit/abstract": 0.5.0
@@ -19,5 +33,22 @@ overrides:
   # Parche de seguridad (GHSA-xjj6-f33q-929c, DoS en undici): solo lo usan
   # herramientas de desarrollo y build (miniflare, jsdom, unifont). Excepción a
   # la regla de dos semanas aprobada el 2026-10-25 (procedencia SLSA, sin scripts).
-  "undici@^7": 7.30.1
+  "undici@^7": 7.30.3
   "undici@^8": 8.12.2
+  # Parche de seguridad (GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr,
+  # GHSA-xhq7-xmqj-769h, GHSA-333x-w4r6-6crp): fast-uri llega por ajv (SDK de
+  # MCP, lighthouse, language server). 3.1.9 auditada (diff limpio contra 3.1.8)
+  # y con dos semanas cumplidas el 2026-11-02, como se acordó.
+  fast-uri: 3.1.9
+  # Parche de seguridad (GHSA-ghv9-86vm-4v8m crítico, GHSA-m6qr-m48x-3xhh y
+  # GHSA-w3gc-668g-rf8f altos: inyección de comandos y argumentos en Windows).
+  # Llega por el SDK de MCP y por eslint; no corre en el Worker. 7.1.2 auditada
+  # (diff contra 7.0.6: solo parse, escape, readShebang y resolveCommand; sin
+  # scripts de instalación). Excepción a la regla de dos semanas aprobada el
+  # 2026-12-06 (publicada el 2026-11-29).
+  "cross-spawn@^7": 7.1.2
+  # Parche de seguridad (GHSA-37g9-w4hg-h9qr, agotamiento de memoria por pongs):
+  # solo herramientas de desarrollo (miniflare, wrangler, lighthouse). 8.23.0 y
+  # 7.5.14, del 2026-11-12: cumplen las dos semanas. Diff auditado.
+  "ws@^8": 8.23.0
+  "ws@^7": 7.5.14

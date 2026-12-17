@@ -1,4 +1,4 @@
-import type { LinkDraft, LinkPatch } from "@/domain/link";
+import type { LinkDraft, LinkHighlight, LinkKind, LinkPatch, LinkPlacement } from "@/domain/link";
 import type { Provider } from "@/domain/provider";
 import type { Result } from "@/domain/result";
 import type { SectionDraft, SectionPatch } from "@/domain/section";
@@ -18,6 +18,14 @@ export interface Link {
   readonly providerHandle: string | null;
   readonly tags: readonly string[];
   readonly visible: boolean;
+  /** En la lista, como ícono en la fila bajo la bio o en los dos lugares. */
+  readonly placement: LinkPlacement;
+  /** Sin destacar, con el acento en su lugar o arriba de todo. */
+  readonly highlight: LinkHighlight;
+  /** Red social, artículo, video o sitio; `null` es automático (por la URL). */
+  readonly kind: LinkKind | null;
+  /** La imagen de la vista previa de un artículo (`{dueño}/{uuid}.webp`), o `null`. */
+  readonly previewImagePath: string | null;
   readonly position: number;
   readonly version: number;
 }
@@ -26,6 +34,8 @@ export interface Section {
   readonly id: string;
   readonly title: string;
   readonly showTitle: boolean;
+  /** El rótulo que reemplaza al automático ("Lado A", "L1"…); `null` es el automático. */
+  readonly label: string | null;
   readonly visible: boolean;
   readonly position: number;
   readonly version: number;

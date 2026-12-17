@@ -39,6 +39,11 @@ ask_date() {
   read -r answer
   answer=$(printf '%s' "${answer:-$2}" | tr -d '[:space:]')
   [[ "$answer" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || fail "La fecha tiene que ser AAAA-MM-DD."
+  # Un día que exista: 2027-02-30 pasa el formato, pero el aviso semanal lo
+  # rechazaría y el token quedaría sin recordatorio. `date` lo normaliza a otro
+  # día (o falla), así que tiene que volver igual.
+  [[ "$(date -u -d "$answer" +%F 2>/dev/null)" == "$answer" ]] ||
+    fail "La fecha $answer no existe. Revisala en el panel."
   printf -v "$1" '%s' "$answer"
 }
 

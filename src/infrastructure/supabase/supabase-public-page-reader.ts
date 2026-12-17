@@ -1,3 +1,5 @@
+import { THEMES } from "@/domain/theme";
+import { isPreviewImagePath } from "@/domain/link-preview-image";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -7,7 +9,8 @@ import type {
   PublicProfileDirectory,
 } from "@/application/ports/public-page-reader";
 import type { Handle } from "@/domain/handle";
-import { COLOR_MODES } from "@/domain/page";
+import { LINK_HIGHLIGHTS, LINK_KINDS, LINK_PLACEMENTS } from "@/domain/link";
+import { ACCENTS, COLOR_MODES, LINK_SHAPES, NAME_FONTS } from "@/domain/page";
 import { PROVIDERS } from "@/domain/provider";
 import type { Database } from "@/infrastructure/supabase/database.types";
 
@@ -42,6 +45,14 @@ const PublicLinkSchema = z.object({
   providerHandle: z.string().nullable(),
   featured: FeaturedSchema.nullish().transform((featured) => featured ?? null),
   live: LiveSchema.nullish().transform((live) => live ?? null),
+  placement: z.enum(LINK_PLACEMENTS),
+  highlight: z.enum(LINK_HIGHLIGHTS),
+  kind: z.enum(LINK_KINDS).nullable(),
+  previewImagePath: z
+    .string()
+    .refine(isPreviewImagePath)
+    .nullish()
+    .transform((path) => path ?? null),
 });
 
 const RowSchema = z.object({
@@ -50,13 +61,18 @@ const RowSchema = z.object({
   show_handle: z.boolean(),
   bio: z.string().nullable(),
   avatar_path: z.string().nullable(),
-  theme: z.literal("tecnico"),
+  theme: z.enum(THEMES),
   color_mode: z.enum(COLOR_MODES),
+  accent: z.enum(ACCENTS),
+  link_shape: z.enum(LINK_SHAPES),
+  name_font: z.enum(NAME_FONTS),
   sections: z.array(
     z.object({
       id: z.uuid(),
       title: z.string(),
       showTitle: z.boolean(),
+      // Sin la columna (Worker nuevo antes que la migración), el automático.
+      label: z.string().nullable().default(null),
       links: z.array(PublicLinkSchema),
     }),
   ),
@@ -71,7 +87,7 @@ export class SupabasePublicPageReader implements PublicPageReader, PublicProfile
     const { data, error } = await this.client
       .from("public_page_v")
       .select(
-        "handle, display_name, show_handle, bio, avatar_path, theme, color_mode, sections, unsectioned_links",
+        "handle, display_name, show_handle, bio, avatar_path, theme, color_mode, accent, link_shape, name_font, sections, unsectioned_links",
       )
       .eq("handle", handle)
       .maybeSingle();
@@ -87,6 +103,9 @@ export class SupabasePublicPageReader implements PublicPageReader, PublicProfile
       avatarPath: row.avatar_path,
       theme: row.theme,
       colorMode: row.color_mode,
+      accent: row.accent,
+      linkShape: row.link_shape,
+      nameFont: row.name_font,
       sections: row.sections,
       unsectionedLinks: row.unsectioned_links,
     };

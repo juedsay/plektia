@@ -15,7 +15,7 @@ import type { Result } from "@/domain/result";
 // lecturas van con su token (RLS) y las escrituras por las funciones `mcp_*`.
 // Las herramientas no saben de Supabase ni de Cloudflare.
 
-export type CheckLiveError = "rate_limited" | "unavailable";
+export type CheckLiveError = "rate_limited" | "unavailable" | "provider_failed";
 
 export interface McpWorkspace {
   readonly caller: McpCaller;

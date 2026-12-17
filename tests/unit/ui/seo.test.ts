@@ -10,6 +10,10 @@ const link = (url: string, providerHandle: string | null) => ({
   description: null,
   provider: "generic" as const,
   providerHandle,
+  placement: "list" as const,
+  highlight: "none" as const,
+  kind: null,
+  previewImagePath: null,
 });
 
 const page: PublicPage = {
@@ -20,11 +24,15 @@ const page: PublicPage = {
   avatarPath: null,
   theme: "tecnico",
   colorMode: "auto",
+  accent: "hueso",
+  linkShape: "rows",
+  nameFont: "bricolage",
   sections: [
     {
       id: "s",
       title: "Redes",
       showTitle: true,
+      label: null,
       links: [
         link("https://www.twitch.tv/juedsay", "juedsay"),
         link("https://plektia.app/a", null),

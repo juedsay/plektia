@@ -1,4 +1,5 @@
 ---
+import PreviewThumb from "@/ui/components/PreviewThumb.astro";
 import type { PublicLink } from "@/application/ports/public-page-reader";
 import NetworkIcon from "@/ui/components/NetworkIcon.astro";
 import {
@@ -25,7 +26,7 @@ const live = link.live ?? null;
 // pestaña nueva confunde (SPEC-public-page). La URL ya viene validada.
 ---
 
-<li class:list={["port", { "is-live": live }]}>
+<li class:list={["port", { "is-live": live, "is-highlighted": link.highlight === "accent" }]}>
   <span class="jack" aria-hidden="true"></span>
   <div class="port-body">
     <a
@@ -57,6 +58,7 @@ const live = link.live ?? null;
           <span class="port-meta">{linkMeta(link)}</span>
         )}
       </span>
+      <PreviewThumb link={link} />
       <svg
         class="go"
         viewBox="0 0 24 24"
@@ -78,11 +80,15 @@ const live = link.live ?? null;
           aria-expanded="false"
           aria-controls={panelId}
         >
+          {/* El título primero y la fecha al final; qué es ("Último video") lo dice el
+              nombre accesible, sin un rótulo encima del título. */}
           <span class="latest-text">
-            <span class="port-meta">
-              {featuredLabel(featured)} · {timeAgo(featured.publishedAt, new Date())}
-            </span>
+            <span class="visually-hidden">{featuredLabel(featured)}: </span>
             <span class="latest-title">{featured.title}</span>
+            <span class="port-meta latest-when">
+              {" · "}
+              {timeAgo(featured.publishedAt, new Date())}
+            </span>
           </span>
           <svg
             class="chevron"

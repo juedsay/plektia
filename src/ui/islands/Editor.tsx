@@ -14,6 +14,7 @@ import { type EditorApi, UNREACHABLE } from "./editor/editor-api";
 interface Props {
   readonly pageId: string;
   readonly initialContent: OwnLinks;
+  readonly sectionMark: string | null;
 }
 
 /**
@@ -71,10 +72,29 @@ function actionsApi(pageId: string): EditorApi {
       (await actions.links.getMedia({ pageId, linkId })).data ?? UNREACHABLE,
     setMedia: async (linkId, settings) =>
       resultOf(await actions.links.setMedia({ pageId, linkId, ...settings })),
+    fetchPreview: async (url) => resultOf(await actions.links.fetchPreview({ url })),
+    fetchPreviewImage: async (url) => resultOf(await actions.links.fetchPreviewImage({ url })),
+    setPreviewImage: async (target, image) => {
+      const form = new FormData();
+      form.set("pageId", pageId);
+      form.set("id", target.id);
+      form.set("version", String(target.version));
+      form.set(
+        "image",
+        new File([image], image.type === "image/webp" ? "preview.webp" : "preview.jpg", {
+          type: image.type,
+        }),
+      );
+      return resultOf(await actions.links.setPreviewImage(form));
+    },
+    lastAppEdit: async (linkId) =>
+      (await actions.links.lastAppEdit({ id: linkId }).catch(() => null))?.data?.value ?? null,
+    removePreviewImage: async (target) =>
+      resultOf(await actions.links.removePreviewImage({ pageId, ...target })),
   };
 }
 
-export default function EditorIsland({ pageId, initialContent }: Props) {
+export default function EditorIsland({ pageId, initialContent, sectionMark }: Props) {
   const api = useMemo(() => actionsApi(pageId), [pageId]);
-  return <Editor api={api} initialContent={initialContent} />;
+  return <Editor api={api} initialContent={initialContent} sectionMark={sectionMark} />;
 }

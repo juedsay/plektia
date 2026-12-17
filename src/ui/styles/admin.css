@@ -19,7 +19,7 @@
   left: var(--space-2);
   z-index: 10;
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-fg);
   color: var(--color-bg);
   font-weight: 600;
@@ -53,7 +53,7 @@
   min-width: var(--target-min);
   min-height: var(--target-min);
   justify-content: center;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   text-decoration: none;
 }
 
@@ -79,7 +79,7 @@
   min-height: var(--target-min);
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-field);
   cursor: pointer;
   list-style: none;
   transition: background-color var(--dur-fast) var(--ease-out);
@@ -186,7 +186,7 @@
   min-height: var(--row-min);
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: transparent;
   cursor: pointer;
   text-align: start;
@@ -205,7 +205,7 @@
 
 .switcher-new {
   border-top: 1px solid var(--color-line-soft);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
   font-weight: 600;
 }
 
@@ -238,7 +238,7 @@
   min-height: var(--target-min);
   padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-fg-muted);
   cursor: pointer;
@@ -292,7 +292,7 @@
   margin: 0;
   padding: var(--space-3);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-bg);
 }
 
@@ -306,7 +306,7 @@
   min-height: var(--target-min);
   padding: 0 var(--space-3);
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-fg);
   font: inherit;
@@ -471,7 +471,7 @@
 .admin-tag {
   padding: 0 var(--space-2);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   color: var(--color-fg-muted);
   font-family: var(--font-body);
   font-size: var(--text-xs);
@@ -510,7 +510,7 @@
   align-items: stretch;
   min-height: var(--target-min);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
 }
 
@@ -622,7 +622,7 @@
     align-items: center;
     min-height: var(--target-min);
     padding: 0 var(--space-3);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-pill);
     font-size: var(--text-md);
   }
 
@@ -707,6 +707,9 @@
 /* ── Opciones (tema, mostrar @handle) ─────────────────────────────────────── */
 
 .choice-group {
+  /* Un fieldset crece hasta el ancho de su contenido: sin esto, las filas
+     deslizables de estilos desbordan la pantalla. */
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -761,6 +764,162 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Acentos (SPEC-appearance, 36a): la muestra parte en diagonal el tono para
+   oscuro y el tono para claro, que salen de los mismos tokens que la página. */
+/* Acentos: círculos en una fila (el nombre lo leen los lectores de pantalla y
+   aparece al pasar el mouse). El elegido lleva un anillo. */
+.accent-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.field .accent-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.field .accent-option input,
+.segmented-option input,
+.option-tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.field .accent-option:has(input:checked) {
+  box-shadow:
+    inset 0 0 0 2px var(--color-bg),
+    inset 0 0 0 4px var(--color-fg);
+}
+
+.field .accent-option:has(input:focus-visible),
+.segmented-option:has(input:focus-visible),
+.option-tile:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.field .accent-option .accent-swatch {
+  width: 32px;
+  height: 32px;
+}
+
+/* Modo: control segmentado en pastilla. */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  justify-self: start;
+  padding: 3px;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+}
+
+.segmented-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--target-min) - 8px);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segmented-option:has(input:checked) {
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+
+/* Forma y tipografía: fichas en fila, con una muestra arriba del nombre. */
+.option-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+.field .option-tile {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-card);
+  font-family: var(--font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.field .option-tile:has(input:checked) {
+  border-color: var(--color-fg);
+  box-shadow: inset 0 0 0 1px var(--color-fg);
+}
+
+.field .option-tile[hidden] {
+  display: none;
+}
+
+.option-tile .choice-name {
+  font-size: var(--text-sm);
+}
+
+.font-tile-sample {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+/* La forma, dibujada: dos links como filas, tarjetas o pastillas. */
+.shape-sample {
+  display: grid;
+  gap: 4px;
+  width: 3.5rem;
+}
+
+.shape-sample > span {
+  height: 10px;
+}
+
+.shape-sample[data-shape="rows"] > span {
+  border-bottom: 1.5px solid var(--color-fg);
+}
+
+.shape-sample[data-shape="cards"] > span {
+  border: 1.5px solid var(--color-fg);
+  border-radius: 3px;
+}
+
+.shape-sample[data-shape="pills"] > span {
+  border: 1.5px solid var(--color-fg);
+  border-radius: var(--radius-pill);
+}
+
+.accent-swatch {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-on-dark) 0 50%, var(--accent-on-light) 50% 100%);
+}
+
+@media (forced-colors: active) {
+  .accent-swatch {
+    forced-color-adjust: none;
+  }
+}
+
 /* ── Editor de links ──────────────────────────────────────────────────────── */
 
 .editor {
@@ -788,9 +947,136 @@
   letter-spacing: -0.01em;
 }
 
+/* Solo agrupa para deshabilitar los campos mientras se guarda: sus hijos
+   siguen en la grilla de .add-link. */
+.add-link-body {
+  display: contents;
+}
+
 .add-link-fields {
   display: grid;
   gap: var(--space-4);
+}
+
+/* Qué se agrega (SPEC-link-form, 7a): una red o "Otro link". */
+.network-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.network-option {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.network-option:hover {
+  border-color: var(--color-fg-muted);
+}
+
+.network-option[aria-pressed="true"] {
+  border-color: var(--color-fg);
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+
+.network-glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.network-glyph-text {
+  display: grid;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* "Traer vista previa" de un artículo (SPEC-link-form, 7c). */
+.preview-fetch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.preview-fetch p:empty {
+  display: none;
+}
+
+.preview-candidate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: end;
+  margin: 0;
+}
+
+.preview-candidate img {
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+/* Usuario con el dominio delante: el prefijo es parte del recuadro, no del valor. */
+.username-input {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+}
+
+.username-input:focus-within {
+  border-color: var(--color-fg);
+}
+
+.username-prefix {
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-3);
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.field .username-input input {
+  min-width: 0;
+  padding-left: 1px;
+  border: 0;
+  background: transparent;
+}
+
+.field .username-input input:focus-visible {
+  outline: none;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-fg);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .add-link > .button {
@@ -802,7 +1088,7 @@
   min-height: var(--target-min);
   padding: var(--space-3);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
   color: var(--color-fg);
   font: inherit;
@@ -884,7 +1170,7 @@
   min-height: var(--target-min);
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-fg-muted);
   font-size: var(--text-sm);
@@ -937,7 +1223,7 @@
   margin: 0 0 var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: 2px solid var(--color-fg);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -978,7 +1264,7 @@
   width: max-content;
   max-width: calc(100vw - 2 * var(--space-4));
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-fg);
   color: var(--color-bg);
   font-size: var(--text-sm);
@@ -998,7 +1284,7 @@
   min-height: var(--target-min);
   padding: 0 var(--space-4);
   border: 1px solid var(--color-bg);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-bg);
   font: inherit;
@@ -1030,6 +1316,57 @@
   }
 }
 
+/* "Guardado" de la pantalla Página: el mismo aviso flotante, que se va solo a
+   los 6 s (sin JavaScript). Con el mouse o el foco encima, espera. */
+.save-toast {
+  display: inline-flex;
+  animation:
+    undo-toast-in var(--dur-base) var(--ease-out),
+    save-toast-out var(--dur-base) var(--ease-out) 6s forwards;
+}
+
+/* En el celular va a la izquierda: a la derecha está "Vista previa". */
+@media (max-width: 59.99rem) {
+  .save-toast {
+    left: var(--space-3);
+    transform: none;
+    animation:
+      save-toast-in var(--dur-base) var(--ease-out),
+      save-toast-out var(--dur-base) var(--ease-out) 6s forwards;
+  }
+}
+
+@keyframes save-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.save-toast:hover,
+.save-toast:focus-within {
+  animation-play-state: paused;
+}
+
+.save-toast .undo-toast-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+@keyframes save-toast-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-toast {
+    animation: save-toast-out 0s linear 6s forwards;
+  }
+}
+
 /* Ordenar: el asa se agarra con el mouse o el dedo, o se activa con Espacio. */
 .drag-handle {
   display: inline-grid;
@@ -1039,7 +1376,7 @@
   height: var(--target-min);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-fg-muted);
   cursor: grab;
@@ -1066,7 +1403,7 @@
 /* Lo que se está moviendo: fondo de superficie y un anillo hueso (sin sombra). */
 .editor-link.is-dragging,
 .editor-group.is-dragging {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: 0 0 0 1px var(--color-fg);
 }
@@ -1077,6 +1414,24 @@
 }
 
 /* Lugar del link sin arrastrar: subir, bajar o pasar a otra sección. */
+/* Dónde se ve el link en la página pública (SPEC-appearance, 36d). */
+.editor-link-placement {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.editor-link-placement legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.editor-link-placement .choice:last-child {
+  border-bottom: 0;
+}
+
 .editor-link-place {
   display: flex;
   flex-wrap: wrap;
@@ -1115,7 +1470,7 @@
   min-height: var(--target-min);
   padding: 0 var(--space-3);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-field);
   background: var(--color-surface);
   color: var(--color-fg);
   font: inherit;
@@ -1257,7 +1612,7 @@
   height: min(48rem, calc(100vh - var(--admin-nav-height) - 12rem));
   min-height: 28rem;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-bg);
 }
 
@@ -1386,7 +1741,7 @@
   width: min(280px, 100%);
   aspect-ratio: 1;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -1521,7 +1876,7 @@
   margin-top: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
 }
 
 .users-revoke p {
@@ -1549,7 +1904,7 @@
 .connections-url code {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-field);
   overflow-wrap: anywhere;
 }
 
@@ -1594,7 +1949,7 @@
   min-height: var(--target-min);
   padding: 0 var(--space-4);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   color: var(--color-fg-muted);
   text-decoration: none;
 }
@@ -1622,7 +1977,7 @@
   gap: var(--space-1);
   padding: var(--space-4);
   border: 1px solid var(--color-line-soft);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
 }
 
 .stats-total-name,
@@ -1739,7 +2094,7 @@
 .stats-empty {
   padding: var(--space-6);
   border: 1px dashed var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
 }
 
 .stats-empty-link {
@@ -1754,4 +2109,451 @@
   .stats-bar {
     fill: CanvasText;
   }
+}
+
+/* Tipografía de los nombres (SPEC-appearance, 36c): cada opción con su letra. */
+.font-sample {
+  font-family: var(--font-name);
+  font-size: var(--text-lg);
+}
+
+/* Estilos de la página (SPEC-styles): una grilla por familia, con una miniatura
+   que usa los tokens reales de cada variante, en el modo de la página. */
+/* Hijo de grilla: sin esto, crece hasta el ancho de su fila deslizable. */
+.theme-family {
+  min-width: 0;
+}
+
+.theme-family + .theme-family {
+  margin-top: var(--space-4);
+}
+
+.theme-family-name {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.theme-family-name span {
+  display: block;
+  color: var(--color-fg-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-2);
+}
+
+/* En el celular, cada familia es una fila que se desliza de costado: los diez
+   estilos entran en cuatro filas en vez de ocupar varias pantallas. La
+   siguiente tarjeta asoma para que se note que hay más. Las flechas del
+   teclado recorren los estilos y el navegador los trae a la vista. */
+@media (max-width: 40rem) {
+  .theme-options {
+    display: flex;
+    margin-inline: calc(-1 * var(--space-5));
+    padding: 2px var(--space-5) var(--space-2);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--space-5);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .theme-options::-webkit-scrollbar {
+    display: none;
+  }
+
+  .field .theme-option {
+    flex: 0 0 9.5rem;
+    scroll-snap-align: start;
+  }
+}
+
+.field .theme-option {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-card);
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+.field .theme-option:has(input:checked) {
+  border-color: var(--color-fg);
+  box-shadow: inset 0 0 0 1px var(--color-fg);
+}
+
+.field .theme-option:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.field .theme-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.theme-option.is-disabled {
+  cursor: not-allowed;
+}
+
+.theme-option.is-disabled .choice-name {
+  color: var(--color-fg-muted);
+  font-weight: 400;
+}
+
+.theme-sample {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  margin-bottom: var(--space-1);
+  padding: 10px;
+  border-radius: calc(var(--radius-card) - var(--space-2));
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+.theme-sample-avatar {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* La patchera en miniatura: jacks unidos por un tramo de hilo, el de arriba en vivo. */
+.theme-sample-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.theme-sample-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 12px;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+
+.theme-sample-mark {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+}
+
+.theme-sample-row.is-live .theme-sample-mark {
+  border-color: var(--color-live);
+  background: var(--color-live);
+}
+
+.theme-sample-row + .theme-sample-row::before {
+  content: "";
+  position: absolute;
+  bottom: 9px;
+  left: 4px;
+  width: 2px;
+  height: 10px;
+  background: var(--color-thread);
+}
+
+.theme-option.is-disabled .theme-sample {
+  opacity: 0.55;
+}
+
+/* Opciones que el estilo elegido no admite (src/ui/scripts/theme-options.ts). */
+.field .choice[hidden],
+.field .accent-option[hidden] {
+  display: none;
+}
+
+/* ── Pantalla Página: barra de guardado y vista previa en hoja ───────────────
+   Sin JavaScript, la barra va al final del formulario y la vista previa debajo
+   (o al lado, en escritorio). Con JavaScript (unsaved-changes.ts y
+   preview-sheet.ts), la barra flota abajo solo con cambios sin guardar y, en
+   el celular, la vista previa es una hoja que sube desde abajo. */
+
+.save-bar {
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.save-bar-status {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+}
+
+.save-bar-status:empty,
+.save-bar [hidden],
+.preview-fab[hidden],
+.preview-sheet-backdrop[hidden],
+.preview-sheet-head [hidden] {
+  display: none;
+}
+
+/* Flotante: a lo ancho, arriba de la barra de navegación del celular, y oculta
+   sin cambios. */
+.admin-form[data-floating] .save-bar {
+  position: fixed;
+  right: var(--space-3);
+  bottom: calc(var(--admin-nav-height) + var(--space-3) + env(safe-area-inset-bottom));
+  left: var(--space-3);
+  z-index: 6;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  animation: save-bar-in var(--dur-base) var(--ease-out);
+}
+
+.admin-form[data-floating] .save-bar-status {
+  white-space: nowrap;
+}
+
+.admin-form[data-floating] .save-bar .button {
+  padding-inline: var(--space-3);
+}
+
+@keyframes save-bar-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.admin-form[data-floating]:not([data-dirty]) .save-bar {
+  display: none;
+}
+
+/* Con la barra a la vista, el final del formulario no queda tapado. */
+.admin-form[data-floating][data-dirty] {
+  padding-bottom: calc(var(--target-min) + var(--space-8));
+}
+
+.preview-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.preview-sheet-title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+/* "Vista previa" sin cambios: abajo a la derecha, sobre la navegación. */
+.preview-fab {
+  position: fixed;
+  right: var(--space-3);
+  bottom: calc(var(--admin-nav-height) + var(--space-3) + env(safe-area-inset-bottom));
+  z-index: 6;
+}
+
+.workspace:has(.admin-form[data-dirty]) .preview-fab {
+  display: none;
+}
+
+@media (max-width: 75.99rem) {
+  .workspace[data-sheet] .workspace-preview {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    justify-items: stretch;
+    height: 88dvh;
+    padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background: var(--color-bg);
+    transform: translateY(100%);
+    visibility: hidden;
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      visibility 0s linear var(--dur-base);
+  }
+
+  .workspace[data-sheet] .workspace-preview[data-open] {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+
+  .workspace[data-sheet] .workspace-preview-frame {
+    justify-self: center;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .preview-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  .workspace:not([data-sheet-open]) .preview-sheet-backdrop {
+    display: none;
+  }
+}
+
+/* Con la barra lateral, la navegación ya no va abajo: lo flotante baja y la
+   barra se centra en el contenido, como el aviso de "Deshacer". */
+@media (min-width: 60rem) {
+  .admin-form[data-floating] .save-bar {
+    right: auto;
+    bottom: var(--space-6);
+    left: calc(50% + var(--admin-sidebar) / 2);
+    width: max-content;
+    transform: translateX(-50%);
+  }
+
+  .preview-fab {
+    bottom: var(--space-6);
+  }
+}
+
+/* En escritorio la vista previa ya está al lado: ni hoja ni botones para abrirla. */
+@media (min-width: 76rem) {
+  /* La barra va bajo la columna de los ajustes, no entre las dos columnas. */
+  .admin-form[data-floating] .save-bar {
+    left: calc(var(--admin-sidebar) + var(--space-10));
+    transform: none;
+  }
+
+  .preview-fab,
+  .save-bar-preview,
+  .preview-sheet-backdrop,
+  .preview-sheet-head button {
+    display: none;
+  }
+}
+
+/* En pantallas muy angostas, "Guardar" a secas para que entre todo en la barra. */
+@media (max-width: 26rem) {
+  .save-bar-long {
+    display: none;
+  }
+}
+
+/* ── Atajos a las partes de la pantalla Página ──────────────────────────────
+   Chips en pastilla, fijos debajo de la barra de arriba mientras se baja (en
+   el celular la barra también es fija: su altura la mide section-shortcuts.ts).
+   Si no entran, se deslizan de costado. */
+.section-shortcuts {
+  position: sticky;
+  top: var(--admin-bar-height, 0px);
+  z-index: 4;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-5)) var(--space-6);
+  padding: var(--space-2) var(--space-5);
+  overflow-x: auto;
+  background: var(--color-bg);
+  scrollbar-width: none;
+}
+
+.section-shortcuts::-webkit-scrollbar {
+  display: none;
+}
+
+.section-shortcuts a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--target-min) - 8px);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-pill);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.section-shortcuts a:hover {
+  border-color: var(--color-fg);
+}
+
+.section-shortcuts a[aria-current="true"] {
+  border-color: var(--color-fg);
+  background: var(--color-fg);
+  color: var(--color-bg);
+}
+
+/* Al saltar a una parte, su título queda a la vista, debajo de la barra y los atajos. */
+#perfil,
+#estilo,
+#modo,
+#acento,
+#forma,
+#letra {
+  scroll-margin-top: calc(var(--admin-bar-height, 0px) + var(--target-min) + var(--space-6));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.section-shortcuts) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (min-width: 60rem) {
+  .section-shortcuts {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+/* ── Código QR de la página (Inicio) ───────────────────────────────────────── */
+.admin-qr {
+  justify-self: start;
+}
+
+.admin-qr summary {
+  list-style: none;
+}
+
+.admin-qr summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-qr-body {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-card);
+}
+
+.admin-qr-body img {
+  border-radius: calc(var(--radius-card) - var(--space-4) / 2);
+}
+
+.admin-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.admin-qr-actions [hidden] {
+  display: none;
 }

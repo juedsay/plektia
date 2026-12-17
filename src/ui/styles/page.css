@@ -54,7 +54,7 @@
   box-shadow:
     0 0 0 3px var(--color-bg),
     0 0 0 5px var(--color-fg);
-  font-family: var(--font-display);
+  font-family: var(--font-name);
   font-size: 2rem;
   font-weight: 500;
 }
@@ -72,7 +72,7 @@
 
 .identity h1 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-name);
   font-size: var(--text-xl);
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -115,12 +115,17 @@
   margin: 0 0 var(--space-1) var(--jack-col);
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--color-line);
-  font-family: var(--font-display);
+  font-family: var(--font-name);
   font-size: var(--text-section);
   font-optical-sizing: auto;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
+}
+
+/* Con un acento elegido, el filete del rótulo lo lleva; hueso conserva la línea de siempre. */
+[data-accent]:not([data-accent="hueso"]) .bank h2 {
+  border-bottom-color: var(--color-accent);
 }
 
 .ports {
@@ -143,7 +148,7 @@
   width: var(--jack-size);
   height: var(--jack-size);
   margin-top: calc((var(--row-min) - var(--jack-size)) / 2);
-  border: 2.5px solid var(--color-fg);
+  border: 2.5px solid var(--color-accent);
   border-radius: 50%;
   background: transparent;
   transition: transform var(--dur-fast) var(--ease-out);
@@ -209,10 +214,168 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-family: var(--font-display);
+  font-family: var(--font-name);
   font-size: var(--text-link);
   font-weight: 500;
   line-height: 1.3;
+}
+
+/*
+ * Formas de los links (SPEC-appearance, 36b). El jack y el hilo quedan en la
+ * columna de la izquierda; el link sigue midiendo al menos --row-min (44 px de
+ * objetivo táctil) y el texto cumple AAA sobre la superficie en los dos modos.
+ */
+.patchbay:is([data-shape="cards"], [data-shape="pills"]) .port-body {
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.patchbay:is([data-shape="cards"], [data-shape="pills"]) .bank h2 {
+  margin-bottom: var(--space-3);
+}
+
+.patchbay[data-shape="cards"] .port-body {
+  border-radius: var(--radius-md);
+}
+
+/* Media altura de fila: una cápsula que, si se abre el último video, sigue redondeada. */
+.patchbay[data-shape="pills"] .port-body {
+  padding: 0 var(--space-5);
+  border-radius: calc(var(--row-min) / 2);
+}
+
+.patchbay:is([data-shape="cards"], [data-shape="pills"])
+  .port:is(:hover, :focus-within)
+  .port-body {
+  border-color: var(--color-fg-muted);
+}
+
+/*
+ * Fila de íconos bajo la bio (SPEC-appearance, 36d): objetivos de 44 px, el
+ * ícono en el color del texto y el anillo del acento al pasar o enfocar.
+ */
+.icon-row ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.icon-link {
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  color: var(--color-fg);
+  text-decoration: none;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.icon-link:is(:hover, :focus-visible) {
+  border-color: var(--color-accent);
+  transform: translateY(-2px);
+}
+
+.icon-link .port-icon {
+  width: 20px;
+  height: 20px;
+  color: inherit;
+}
+
+.icon-initial {
+  font-family: var(--font-name);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/*
+ * Destacados (SPEC-appearance, 36e): el borde del acento y un fondo con
+ * --highlight-tint de acento (AAA verificado en tests/unit/ui/tokens.test.ts).
+ */
+.port.is-highlighted .port-body,
+.highlight-card {
+  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) var(--highlight-tint), var(--color-bg));
+}
+
+.port.is-highlighted .port-body {
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-4);
+}
+
+.patchbay[data-shape="pills"] .port.is-highlighted .port-body {
+  border-radius: calc(var(--row-min) / 2);
+}
+
+.highlights ul {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.highlight-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4.5rem;
+  padding: var(--space-4) var(--space-5);
+  text-decoration: none;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.highlight-card:is(:hover, :focus-visible) {
+  transform: translateY(-2px);
+}
+
+.highlight-card:is(:hover, :focus-visible) .go {
+  color: var(--color-fg);
+  transform: translate(2px, -2px);
+}
+
+.highlight-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.highlight-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-name);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* Imagen de la vista previa de un artículo (SPEC-link-form, 7c-2). */
+.preview-thumb {
+  width: 5.5rem;
+  height: auto;
+  aspect-ratio: 480 / 252;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.port-link:has(.preview-thumb),
+.highlight-card:has(.preview-thumb) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 /* Ícono de la red al lado del nombre: mismo color que el texto secundario,
@@ -313,11 +476,20 @@
 }
 
 .latest-text {
-  display: grid;
+  display: flex;
+  align-items: baseline;
   min-width: 0;
 }
 
+/* La fecha no se corta: si no entra, se acorta el título. */
+.latest-when {
+  flex: none;
+  overflow: visible;
+  white-space: pre;
+}
+
 .latest-title {
+  min-width: 0;
   overflow: hidden;
   font-size: var(--text-sm);
   text-overflow: ellipsis;
@@ -589,7 +761,7 @@
 
 .share-name {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-name);
   font-size: var(--text-lg);
   font-weight: 500;
   overflow-wrap: anywhere;

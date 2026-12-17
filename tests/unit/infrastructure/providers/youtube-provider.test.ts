@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { QuotaBudget } from "@/application/ports/featured-content-provider";
+import { OFFLINE } from "@/application/ports/live-status-provider";
 import { createSafeFetch } from "@/infrastructure/http/safe-fetch";
 import {
   YOUTUBE_API_HOST,
@@ -37,11 +38,16 @@ function fakeYouTube(routes: Readonly<Record<string, Route>>) {
 
 class CountingBudget implements QuotaBudget {
   spent = 0;
+  exhausted = false;
   constructor(private readonly limit = Number.POSITIVE_INFINITY) {}
   tryConsume(units: number) {
-    if (this.spent + units > this.limit) return Promise.resolve(false);
+    if (this.exhausted || this.spent + units > this.limit) return Promise.resolve(false);
     this.spent += units;
     return Promise.resolve(true);
+  }
+  exhaust() {
+    this.exhausted = true;
+    return Promise.resolve();
   }
 }
 
@@ -298,6 +304,22 @@ describe("YouTubeProvider · errores y cuota", () => {
     expect(await youtube.resolveChannel("@canal")).toEqual({ ok: false, error: expected });
   });
 
+  it("si Google dice que no hay más cuota, las llamadas siguientes no salen", async () => {
+    const budget = new CountingBudget();
+    const quotaExceeded = { error: { code: 403, errors: [{ reason: "quotaExceeded" }] } };
+    const { youtube, calls } = provider(
+      { channels: () => ({ status: 403, body: quotaExceeded }) },
+      budget,
+    );
+    expect(await youtube.resolveChannel("@canal")).toEqual({ ok: false, error: "quota_exceeded" });
+    expect(budget.exhausted).toBe(true);
+    expect(await youtube.resolveChannel("@otro")).toEqual({
+      ok: false,
+      error: "budget_exhausted",
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   it("sin presupuesto, no gasta cuota", async () => {
     const { youtube, calls } = provider({}, new CountingBudget(0));
     expect(await youtube.resolveChannel("@canal")).toEqual({
@@ -331,5 +353,59 @@ describe("parseIsoDuration", () => {
     [undefined, null],
   ] as const)("%s → %s", (value, seconds) => {
     expect(parseIsoDuration(value)).toBe(seconds);
+  });
+});
+
+describe("YouTubeProvider · en vivo solo de videos públicos", () => {
+  const liveVideo = (id: string, privacyStatus: string) => ({
+    id,
+    snippet: {
+      title: `Directo ${id}`,
+      publishedAt: "2026-12-05T10:00:00Z",
+      liveBroadcastContent: "live",
+    },
+    contentDetails: { duration: "P0D" },
+    status: { privacyStatus },
+    liveStreamingDetails: { actualStartTime: "2026-12-05T10:00:00Z" },
+  });
+
+  it("un directo no listado de la playlist no cuenta ni se consulta", async () => {
+    const { youtube, calls } = provider({
+      playlistItems: () => ({
+        status: 200,
+        body: { items: [playlistItem("nolistado01", "Privado", "unlisted")] },
+      }),
+      videos: () => ({ status: 200, body: { items: [liveVideo("nolistado01", "unlisted")] } }),
+    });
+    const result = await youtube.checkLive([CHANNEL]);
+    expect(result.ok && result.value.get(CHANNEL)).toEqual(OFFLINE);
+    expect(calls.map((call) => call.resource)).not.toContain("videos");
+  });
+
+  it("si el video dejó de ser público, tampoco (aunque la playlist diga lo contrario)", async () => {
+    const { youtube } = provider({
+      playlistItems: () => ({
+        status: 200,
+        body: { items: [playlistItem("cambiado001", "Ahora privado")] },
+      }),
+      videos: () => ({ status: 200, body: { items: [liveVideo("cambiado001", "private")] } }),
+    });
+    const result = await youtube.checkLive([CHANNEL]);
+    expect(result.ok && result.value.get(CHANNEL)).toEqual(OFFLINE);
+  });
+
+  it("un directo público sí cuenta, con su URL", async () => {
+    const { youtube } = provider({
+      playlistItems: () => ({
+        status: 200,
+        body: { items: [playlistItem("publico0001", "Público")] },
+      }),
+      videos: () => ({ status: 200, body: { items: [liveVideo("publico0001", "public")] } }),
+    });
+    const result = await youtube.checkLive([CHANNEL]);
+    expect(result.ok && result.value.get(CHANNEL)).toMatchObject({
+      isLive: true,
+      url: "https://www.youtube.com/watch?v=publico0001",
+    });
   });
 });
