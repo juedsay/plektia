@@ -1,6 +1,9 @@
 allowBuilds:
   esbuild: true
   workerd: true
+# Una versión se instala recién con dos semanas de publicada (20160 minutos);
+# Renovate espera lo mismo. Las excepciones van abajo, con su motivo.
+minimumReleaseAge: 20160
 minimumReleaseAgeExclude:
   - prettier@3.9.10
   # Parche de seguridad de cross-spawn (ver overrides). Excepción a la regla de
