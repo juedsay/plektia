@@ -1,0 +1,119 @@
+---
+// "Mis estilos" (SPEC-custom-styles): los estilos propios de la cuenta, con su
+// miniatura, su base, la marca de contraste y las páginas que los usan.
+import { actions } from "astro:actions";
+
+import { listStyles } from "@/application/styles/list-styles";
+import { CUSTOM_STYLE_LIMIT, customStyleCss } from "@/domain/custom-style";
+import { loadWorkspace } from "@/ui/admin/workspace";
+import Alert from "@/ui/components/Alert.astro";
+import ThemeSample from "@/ui/components/admin/ThemeSample.astro";
+import AdminLayout from "@/ui/layouts/AdminLayout.astro";
+import { THEME_STYLESHEETS } from "@/ui/styles/themes";
+import { uncachedStyleHash } from "@/ui/styles/themes/inline";
+import { initialOf } from "@/ui/view/public-link";
+import { THEME_NAMES } from "@/ui/view/theme-names";
+
+const switched = Astro.getActionResult(actions.pages.select);
+if (switched?.data?.ok) return Astro.redirect("/admin/estilos", 303);
+
+const { repositories, pages, currentPage, account, panelMode } = await loadWorkspace(Astro);
+let styles: Awaited<ReturnType<ReturnType<typeof listStyles>>> = [];
+let failed = false;
+try {
+  styles = await listStyles({ styles: repositories.styles })();
+} catch (error) {
+  console.error("estilos: no se pudieron leer", error);
+  failed = true;
+}
+// Los tokens de cada miniatura van en línea, con su hash en la CSP.
+for (const style of styles) {
+  Astro.csp?.insertStyleHash(uncachedStyleHash(customStyleCss(style.id, style)));
+}
+
+const baseStylesheets = [...new Set(styles.map((style) => style.base))].flatMap(
+  (base) => THEME_STYLESHEETS[base] ?? [],
+);
+
+const atLimit = styles.length >= CUSTOM_STYLE_LIMIT;
+const notice =
+  switched?.data && !switched.data.ok
+    ? switched.data.message
+    : switched?.error
+      ? "No pudimos cambiar de página. Probá de nuevo."
+      : null;
+---
+
+<AdminLayout
+  title="Estilos"
+  section="styles"
+  pages={pages}
+  currentPage={currentPage}
+  account={account}
+  panelMode={panelMode}
+  notice={notice}
+>
+  <Fragment slot="head">
+    {/* La hoja de cada base en uso (el detalle propio de su miniatura) y después sus tokens. */}
+    {baseStylesheets.map((href) => (
+      <link rel="stylesheet" href={href} />
+    ))}
+    {styles.map((style) => (
+      <style is:inline set:html={customStyleCss(style.id, style)} />
+    ))}
+  </Fragment>
+  <header class="admin-heading">
+    <h1>Mis estilos</h1>
+    <p class="admin-bio">
+      Estilos con tus colores, tu tipografía y tu forma, a partir de uno de los de Plektia.
+    </p>
+  </header>
+
+  {Astro.url.searchParams.has("creado") && (
+    <Alert variant="success" message="Estilo creado, con los valores de su base." />
+  )}
+
+  {failed ? (
+    <Alert variant="error" message="No pudimos leer tus estilos. Probá de nuevo en un rato." />
+  ) : (
+    <>
+      {atLimit ? (
+        <p class="field-hint">Llegaste al máximo de {CUSTOM_STYLE_LIMIT} estilos.</p>
+      ) : (
+        <p>
+          <a class="button" href="/admin/estilos/nuevo">
+            Crear estilo
+          </a>
+        </p>
+      )}
+      {styles.length === 0 ? (
+        <p class="field-hint">Todavía no creaste ningún estilo.</p>
+      ) : (
+        <ul class="style-list" aria-label="Mis estilos">
+          {styles.map((style) => (
+            <li class="style-card">
+              <ThemeSample
+                theme={style.base}
+                mode={panelMode}
+                initial={initialOf(style.name)}
+                customStyleId={style.id}
+              />
+              <h2 class="style-card-name">{style.name}</h2>
+              <p class="style-card-detail">Base: {THEME_NAMES[style.base].name}</p>
+              {!style.meetsAaa && (
+                <p class="style-card-detail">
+                  <span class="admin-tag">Contraste bajo</span>
+                </p>
+              )}
+              <p class="style-card-detail">
+                {style.pages.length === 0
+                  ? "Ninguna página lo usa"
+                  : `Lo usa ${style.pages.map((page) => `/${page.handle}`).join(", ")}`}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )}
+</AdminLayout>

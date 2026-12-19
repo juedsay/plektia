@@ -1,0 +1,35 @@
+---
+// La miniatura de un estilo: un avatar y dos links unidos por el hilo, con los
+// tokens reales de la variante (la pantalla enlaza THEME_STYLESHEETS). Con
+// `customStyleId`, los de ese estilo propio: la pantalla pone su CSS en línea
+// (`customStyleCss`) con el hash en la CSP.
+import type { Theme } from "@/domain/theme";
+import { THEME_RULES } from "@/domain/theme";
+
+interface Props {
+  theme: Theme;
+  mode: string;
+  initial: string;
+  customStyleId?: string;
+}
+const { theme, mode, initial, customStyleId } = Astro.props;
+---
+
+<span
+  class="theme-sample"
+  data-theme={theme}
+  data-mode={mode}
+  data-accent={customStyleId ? undefined : THEME_RULES[theme].defaultAccent}
+  data-custom-style={customStyleId}
+  aria-hidden="true"
+>
+  <span class="theme-sample-avatar">{initial}</span>
+  <span class="theme-sample-rows">
+    <span class="theme-sample-row is-live">
+      <span class="theme-sample-mark"></span>
+    </span>
+    <span class="theme-sample-row">
+      <span class="theme-sample-mark"></span>
+    </span>
+  </span>
+</span>

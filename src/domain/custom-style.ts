@@ -3,7 +3,7 @@ import { z } from "zod";
 import { invalidInput, type InvalidInput } from "@/domain/errors";
 import { LINK_SHAPES, NAME_FONTS, type Accent, type LinkShape, type NameFont } from "@/domain/page";
 import { err, ok, type Result } from "@/domain/result";
-import { safeLine } from "@/domain/text";
+import { safeLine, validate } from "@/domain/text";
 import { effectiveAppearance, isAvailableTheme, THEME_RULES, type Theme } from "@/domain/theme";
 
 // Un estilo propio (SPEC-custom-styles): una base (una de las diez variantes,
@@ -19,6 +19,8 @@ export type StyleColors = Readonly<Record<StyleColorName, string>>;
 export type StyleMode = "dark" | "light";
 
 export const NAME_MAX_LENGTH = 40;
+/** Cuántos estilos propios puede tener una cuenta (lo garantiza un trigger de la base). */
+export const CUSTOM_STYLE_LIMIT = 20;
 export const MAX_RADIUS = 24;
 /** Contraste mínimo de AAA para texto (WCAG 2.2, 1.4.6). */
 export const AAA_RATIO = 7;
@@ -49,13 +51,16 @@ const Colors = z.strictObject(
   { error: "Faltan colores." },
 );
 
+const StyleName = safeLine("El nombre", NAME_MAX_LENGTH);
+const StyleBase = z
+  .string({ error: "Elegí un estilo de base." })
+  .refine(isAvailableTheme, { error: "Ese estilo de base no está disponible." });
+
 const CustomStyleSchema = z
   .strictObject(
     {
-      name: safeLine("El nombre", NAME_MAX_LENGTH),
-      base: z
-        .string({ error: "Elegí un estilo de base." })
-        .refine(isAvailableTheme, { error: "Ese estilo de base no está disponible." }),
+      name: StyleName,
+      base: StyleBase,
       colors: Colors,
       nameFont: z.enum(NAME_FONTS, { error: "Elegí una de las tipografías de la lista." }),
       linkShape: z.enum(LINK_SHAPES, { error: "Elegí filas, tarjetas o pastillas." }),
@@ -318,6 +323,14 @@ export function startingStyle(base: Theme, name: string): CustomStyleTokens {
     linkShape: rules.defaultShape,
     radius: 12,
   };
+}
+
+const NewStyleSchema = z.object({ name: StyleName, base: StyleBase });
+
+/** "Crear estilo": con el nombre y la base alcanza; lo demás sale de la base. */
+export function parseNewStyle(raw: unknown): Result<CustomStyleTokens, InvalidInput> {
+  const parsed = validate(NewStyleSchema, raw);
+  return parsed.ok ? ok(startingStyle(parsed.value.base, parsed.value.name)) : parsed;
 }
 
 // ── Colores ─────────────────────────────────────────────────────────────────

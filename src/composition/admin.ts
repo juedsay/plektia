@@ -2,6 +2,10 @@ import { SupabaseImageStorage } from "@/infrastructure/supabase/supabase-image-s
 import { previewImageContentType } from "@/domain/link-preview-image";
 import type { AccountPreferences } from "@/application/ports/account-preferences";
 import type { AvatarStorage } from "@/application/ports/avatar-storage";
+import type {
+  CustomStyleReader,
+  CustomStyleWriter,
+} from "@/application/ports/custom-style-repository";
 import type { ImageStorage } from "@/application/ports/image-storage";
 import type { LinkMediaRepository } from "@/application/ports/link-media-repository";
 import type { McpConnections } from "@/application/ports/mcp-connections";
@@ -16,6 +20,7 @@ import {
 } from "@/infrastructure/supabase/server-client";
 import { SupabaseAccountPreferences } from "@/infrastructure/supabase/supabase-account-preferences";
 import { SupabaseAvatarStorage } from "@/infrastructure/supabase/supabase-avatar-storage";
+import { SupabaseCustomStyleRepository } from "@/infrastructure/supabase/supabase-custom-style-repository";
 import { SupabaseLinkMediaRepository } from "@/infrastructure/supabase/supabase-link-media-repository";
 import { SupabaseLinkRepository } from "@/infrastructure/supabase/supabase-link-repository";
 import { SupabaseMcpConnections } from "@/infrastructure/supabase/supabase-mcp-connections";
@@ -27,6 +32,8 @@ export interface AdminRepositories {
   /** La cuenta de la sesión (su carpeta del bucket de avatares). */
   readonly ownerId: string;
   readonly pages: PageReader & PageWriter;
+  /** Los estilos propios de la cuenta ("Mis estilos"). */
+  readonly styles: CustomStyleReader & CustomStyleWriter;
   /** Los avatares de la cuenta (su carpeta del bucket). */
   readonly avatars: AvatarStorage;
   /** Las imágenes de las vistas previas de sus artículos (bucket `link-previews`). */
@@ -59,6 +66,7 @@ export function createAdminRepositories(
   return {
     ownerId,
     pages: new SupabasePageRepository(client, ownerId),
+    styles: new SupabaseCustomStyleRepository(client, ownerId),
     avatars: new SupabaseAvatarStorage(client),
     previewImages: new SupabaseImageStorage(client, "link-previews", previewImageContentType),
     linksOf: (pageId) => new SupabaseLinkRepository(client, pageId),

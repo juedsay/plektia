@@ -14,6 +14,8 @@ import {
   THEMES,
 } from "@/domain/theme";
 import { THEME_STYLESHEETS } from "@/ui/styles/themes";
+import ThemeSample from "@/ui/components/admin/ThemeSample.astro";
+import { FAMILY_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import Alert from "@/ui/components/Alert.astro";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
@@ -95,26 +97,6 @@ const ACCENT_NAMES: Record<string, string> = {
   rosa: "Rosa",
   turquesa: "Turquesa",
   arena: "Arena",
-};
-
-const FAMILY_NAMES: Record<string, { name: string; hint: string }> = {
-  tecnico: { name: "Técnico", hint: "La patchera de Plektia." },
-  cercano: { name: "Cercano", hint: "Para creadores personales, artistas y comunidades." },
-  energico: { name: "Enérgico", hint: "Para streamers y gamers." },
-  editorial: { name: "Editorial", hint: "Para quienes escriben." },
-};
-
-const THEME_NAMES: Record<Theme, { name: string; hint: string }> = {
-  tecnico: { name: "Patchera", hint: "Jacks unidos por un hilo." },
-  punto: { name: "Punto", hint: "Hileras de lana y retazos cosidos." },
-  cassette: { name: "Lado A / B", hint: "Carátula de cassette escrita a mano." },
-  corcho: { name: "Corcho", hint: "Notas clavadas y un hilo rojo." },
-  subte: { name: "Subte", hint: "Secciones como líneas, links como estaciones." },
-  pedalera: { name: "Pedalera", hint: "Pedales con LED y cable de patch." },
-  bitmap: { name: "Bitmap", hint: "Títulos pixelados a escala póster." },
-  lomo: { name: "Lomo cosido", hint: "Un libro con cuadernillos cosidos." },
-  manual: { name: "Manual", hint: "Separadores y pestañas de color." },
-  sumario: { name: "Sumario", hint: "El índice de una revista." },
 };
 
 // Lo que admite el estilo elegido (SPEC-styles): se dibujan todas las opciones
@@ -356,8 +338,8 @@ const effective = effectiveAppearance(chosenTheme, {
             {THEME_FAMILIES.map((family) => (
               <div class="theme-family">
                 <p class="theme-family-name">
-                  {FAMILY_NAMES[family]?.name}
-                  <span>{FAMILY_NAMES[family]?.hint}</span>
+                  {FAMILY_NAMES[family].name}
+                  <span>{FAMILY_NAMES[family].hint}</span>
                 </p>
                 <div class="theme-options">
                   {THEMES.filter((theme) => THEME_RULES[theme].family === family).map((theme) => (
@@ -374,25 +356,11 @@ const effective = effectiveAppearance(chosenTheme, {
                         checked={values.theme === theme}
                         disabled={!THEME_RULES[theme].available}
                       />
-                      <span
-                        class="theme-sample"
-                        data-theme={theme}
-                        data-mode={values.colorMode}
-                        data-accent={THEME_RULES[theme].defaultAccent}
-                        aria-hidden="true"
-                      >
-                        <span class="theme-sample-avatar">
-                          {initialOf(values.displayName || "P")}
-                        </span>
-                        <span class="theme-sample-rows">
-                          <span class="theme-sample-row is-live">
-                            <span class="theme-sample-mark" />
-                          </span>
-                          <span class="theme-sample-row">
-                            <span class="theme-sample-mark" />
-                          </span>
-                        </span>
-                      </span>
+                      <ThemeSample
+                        theme={theme}
+                        mode={values.colorMode}
+                        initial={initialOf(values.displayName || "P")}
+                      />
                       <span class="choice-name">{THEME_NAMES[theme].name}</span>
                       <span class="choice-hint">
                         {THEME_RULES[theme].available ? THEME_NAMES[theme].hint : "Próximamente"}

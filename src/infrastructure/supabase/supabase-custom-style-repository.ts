@@ -1,0 +1,76 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type {
+  CustomStyle,
+  CustomStyleReader,
+  CustomStyleWriter,
+} from "@/application/ports/custom-style-repository";
+import type { WriteError } from "@/application/ports/link-repository";
+import type { CustomStyleTokens } from "@/domain/custom-style";
+import { ok, type Result } from "@/domain/result";
+import { StyleTokensSchema } from "@/infrastructure/supabase/custom-style-tokens";
+import type { Database, Tables } from "@/infrastructure/supabase/database.types";
+import { unexpectedDatabaseError, writeFailure } from "@/infrastructure/supabase/write-errors";
+
+type StyleRow = Pick<
+  Tables<"custom_styles">,
+  "id" | "name" | "base" | "tokens" | "meets_aaa" | "version"
+> & { readonly pages: readonly Pick<Tables<"pages">, "handle" | "display_name">[] };
+
+const STYLE_COLUMNS =
+  "id, name, base, tokens, meets_aaa, version, pages!pages_custom_style_id_fkey(handle, display_name)";
+
+/**
+ * Estilos propios de la cuenta de la sesión (SPEC-custom-styles), con el cliente
+ * de la sesión: la RLS y los triggers deciden (dueño, cuenta activa, límite de
+ * 20, contraste). El dueño lo pone la base (`default auth.uid()`).
+ */
+export class SupabaseCustomStyleRepository implements CustomStyleReader, CustomStyleWriter {
+  constructor(
+    private readonly client: SupabaseClient<Database>,
+    private readonly ownerId: string,
+  ) {}
+
+  async listOwn(): Promise<readonly CustomStyle[]> {
+    const { data, error } = await this.client
+      .from("custom_styles")
+      .select(STYLE_COLUMNS)
+      .eq("owner_id", this.ownerId)
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (error) throw unexpectedDatabaseError("custom-styles", error);
+    return data.map(toCustomStyle);
+  }
+
+  async createStyle(
+    style: CustomStyleTokens,
+    id?: string,
+  ): Promise<Result<CustomStyle, WriteError>> {
+    const { name, base, colors, nameFont, linkShape, radius } = style;
+    const { data, error } = await this.client
+      .from("custom_styles")
+      .insert({
+        ...(id === undefined ? {} : { id }),
+        name,
+        base,
+        tokens: { colors, nameFont, linkShape, radius },
+      })
+      .select(STYLE_COLUMNS)
+      .single();
+    return error ? writeFailure("custom-styles", error) : ok(toCustomStyle(data));
+  }
+}
+
+function toCustomStyle(row: StyleRow): CustomStyle {
+  return {
+    id: row.id,
+    name: row.name,
+    base: row.base,
+    ...StyleTokensSchema.parse(row.tokens),
+    meetsAaa: row.meets_aaa,
+    version: row.version,
+    pages: row.pages
+      .map((page) => ({ handle: page.handle, displayName: page.display_name }))
+      .sort((first, second) => first.handle.localeCompare(second.handle)),
+  };
+}

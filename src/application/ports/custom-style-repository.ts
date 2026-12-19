@@ -1,0 +1,25 @@
+import type { WriteError } from "@/application/ports/link-repository";
+import type { CustomStyleTokens } from "@/domain/custom-style";
+import type { Result } from "@/domain/result";
+
+// Puertos de los estilos propios de una cuenta (SPEC-custom-styles). Como en las
+// páginas, el dueño nunca es un parámetro: sale de la sesión y lo exige la RLS.
+
+export interface CustomStyle extends CustomStyleTokens {
+  readonly id: string;
+  /** Si todos sus pares llegan a AAA. Lo calcula la base, nunca el cliente. */
+  readonly meetsAaa: boolean;
+  readonly version: number;
+  /** Las páginas que lo usan, por handle. */
+  readonly pages: readonly { readonly handle: string; readonly displayName: string }[];
+}
+
+export interface CustomStyleReader {
+  /** Los estilos de la cuenta de la sesión, del más nuevo al más viejo. */
+  listOwn(): Promise<readonly CustomStyle[]>;
+}
+
+export interface CustomStyleWriter {
+  /** Con `id`, el alta va con ese id (el caso de uso devuelve el existente si se repite). */
+  createStyle(style: CustomStyleTokens, id?: string): Promise<Result<CustomStyle, WriteError>>;
+}
