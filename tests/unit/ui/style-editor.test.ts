@@ -8,7 +8,7 @@ import { DRAFT_DELAY_MS } from "@/ui/scripts/draft-preview";
 import { connectStyleEditor } from "@/ui/scripts/style-editor";
 import { connectUnsavedChanges } from "@/ui/scripts/unsaved-changes";
 import { contrastSummary, issueText, ratioText } from "@/ui/view/contrast-text";
-import { withStyleDraft } from "@/ui/view/page-draft";
+import { sentStyleSettings, withStyleDraft } from "@/ui/view/page-draft";
 import { colorField, settingsFromFields, stylePreviewUrl } from "@/ui/view/style-draft";
 
 const { colors, nameFont, linkShape, radius } = startingStyle("punto", "Mi lana");
@@ -97,6 +97,41 @@ describe("settingsFromFields", () => {
   it("un redondeo vacío no vale 0", () => {
     expect(settingsFromFields({ radius: "" }).radius).toBeUndefined();
     expect(settingsFromFields({ radius: "0" }).radius).toBe(0);
+  });
+});
+
+describe("sentStyleSettings", () => {
+  const sent = (changes: Record<string, string>) => ({
+    ...Object.fromEntries(
+      STYLE_MODES.flatMap((mode) =>
+        STYLE_COLOR_NAMES.map((color) => [colorField(mode, color), colors[mode][color]]),
+      ),
+    ),
+    nameFont: "fraunces",
+    linkShape: "pills",
+    radius: "20",
+    ...changes,
+  });
+  const CHANGED = { nameFont: "fraunces", linkShape: "pills", radius: 20 };
+
+  it("un color mal escrito no pierde los demás cambios", () => {
+    const fields = sent({ "colors.dark.bg": "marrón", "colors.light.fg": "#101010" });
+    expect(sentStyleSettings("punto", SETTINGS, fields)).toEqual({
+      ...CHANGED,
+      colors: { ...colors, light: { ...colors.light, fg: "#101010" } },
+    });
+  });
+
+  it("un redondeo fuera de rango vuelve al guardado, y lo demás queda", () => {
+    expect(sentStyleSettings("punto", SETTINGS, sent({ radius: "999" }))).toEqual({
+      ...CHANGED,
+      colors,
+      radius,
+    });
+  });
+
+  it("sin nada de lo esperado, lo guardado", () => {
+    expect(sentStyleSettings("punto", SETTINGS, {})).toEqual(SETTINGS);
   });
 });
 

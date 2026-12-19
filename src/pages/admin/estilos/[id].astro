@@ -6,14 +6,15 @@ import { actions } from "astro:actions";
 import { Font } from "astro:assets";
 
 import { listStyles } from "@/application/styles/list-styles";
-import { contrastReport, MAX_RADIUS, parseStyleSettings } from "@/domain/custom-style";
+import { contrastReport, MAX_RADIUS } from "@/domain/custom-style";
 import { STYLE_COLOR_NAMES, STYLE_MODES, type StyleColorName } from "@/domain/style-colors";
 import { THEME_RULES } from "@/domain/theme";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import Alert from "@/ui/components/Alert.astro";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
 import { contrastSummary, issueText } from "@/ui/view/contrast-text";
-import { colorField, settingsFromFields, stylePreviewUrl } from "@/ui/view/style-draft";
+import { sentStyleSettings } from "@/ui/view/page-draft";
+import { colorField, stylePreviewUrl } from "@/ui/view/style-draft";
 import { FONT_NAMES, SHAPE_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
 
 const switched = Astro.getActionResult(actions.pages.select);
@@ -41,10 +42,9 @@ const message = changedElsewhere
       : null;
 const justSaved = Astro.url.searchParams.has("guardado") && !saved;
 
-// Los avisos y la vista previa salen de lo enviado si es válido; si no, de lo guardado.
-const sentSettings =
-  style && failure ? parseStyleSettings(style.base, settingsFromFields(sent)) : null;
-const shown = sentSettings?.ok ? sentSettings.value : style;
+// Los ajustes, los avisos y la vista previa salen de lo enviado; lo que tiene un
+// error, de lo guardado (su campo muestra igual lo que se escribió).
+const shown = style && failure ? sentStyleSettings(style.base, style, sent) : style;
 const report = shown ? contrastReport(shown.colors) : { meetsAaa: true, issues: [] };
 
 const MODE_NAMES = { dark: "Oscuro", light: "Claro" } as const;

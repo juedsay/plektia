@@ -225,16 +225,20 @@ test("editar: un color mal escrito se marca en su pestaña, y Descartar vuelve a
     .getByRole("tabpanel", { name: "Claro" })
     .getByLabel("Fondo", { exact: true });
   await background.fill("rojo");
+  await page.getByRole("radio", { name: "Pastillas" }).check({ force: true });
   await page.getByRole("button", { name: /^Guardar/ }).click();
   await expect(page.getByText("Tiene que ser un color como #1f1813.")).toBeVisible();
   await expect(background).toHaveValue("rojo");
   await expect(background).toHaveAttribute("aria-invalid", "true");
+  // El error de un color no pierde los demás cambios.
+  await expect(page.getByRole("radio", { name: "Pastillas" })).toBeChecked();
   expect(await violations(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Descartar" }).click();
   await expect(page.getByText("Tiene que ser un color como #1f1813.")).toHaveCount(0);
   await page.getByRole("tab", { name: "Claro" }).click();
   await expect(background).toHaveValue("#f5f4ef");
+  await expect(page.getByRole("radio", { name: "Pastillas" })).not.toBeChecked();
 });
 
 test("editar el mismo estilo en dos pestañas: avisa antes de pisar lo otro", async ({
