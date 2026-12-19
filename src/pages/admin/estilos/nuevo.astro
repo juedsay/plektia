@@ -1,0 +1,135 @@
+---
+// "Crear estilo" (SPEC-custom-styles): un nombre y la base de la que sale.
+import { actions } from "astro:actions";
+
+import { listStyles } from "@/application/styles/list-styles";
+import { CUSTOM_STYLE_LIMIT, NAME_MAX_LENGTH } from "@/domain/custom-style";
+import { THEME_FAMILIES, THEME_RULES, THEMES } from "@/domain/theme";
+import { loadWorkspace } from "@/ui/admin/workspace";
+import Alert from "@/ui/components/Alert.astro";
+import ThemeSample from "@/ui/components/admin/ThemeSample.astro";
+import AdminLayout from "@/ui/layouts/AdminLayout.astro";
+import { THEME_STYLESHEETS } from "@/ui/styles/themes";
+import { initialOf } from "@/ui/view/public-link";
+import { FAMILY_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
+
+const switched = Astro.getActionResult(actions.pages.select);
+if (switched?.data?.ok) return Astro.redirect("/admin/estilos/nuevo", 303);
+const created = Astro.getActionResult(actions.styles.create);
+if (created?.data?.ok) return Astro.redirect("/admin/estilos?creado", 303);
+
+const { repositories, pages, currentPage, account, panelMode } = await loadWorkspace(Astro);
+const atLimit = (await listStyles({ styles: repositories.styles })()).length >= CUSTOM_STYLE_LIMIT;
+const failure = created?.data && !created.data.ok ? created.data : null;
+const fields = failure?.fields ?? {};
+const values = failure?.values ?? {};
+const message = failure
+  ? failure.message
+  : created?.error
+    ? "No pudimos crear el estilo. Probá de nuevo."
+    : null;
+// De entrada, la variante que ya usa la página con la que se trabaja.
+const chosenBase = values["base"] ?? currentPage?.theme ?? "tecnico";
+// Id del alta: un doble clic o un reenvío devuelve el mismo estilo. Tras un
+// error se conserva, porque es el mismo pedido corregido.
+const requestId = values["id"] ?? crypto.randomUUID();
+const initial = initialOf(currentPage?.displayName ?? "P");
+---
+
+<AdminLayout
+  title="Crear estilo"
+  section="styles"
+  pages={pages}
+  currentPage={currentPage}
+  account={account}
+  panelMode={panelMode}
+>
+  <Fragment slot="head">
+    {/* Las miniaturas de cada base usan sus tokens reales. */}
+    {Object.values(THEME_STYLESHEETS).map((href) => (
+      <link rel="stylesheet" href={href} />
+    ))}
+  </Fragment>
+  <header class="admin-heading">
+    <h1>Crear estilo</h1>
+    <p class="admin-bio">
+      Arranca con los colores, la tipografía y la forma de su base. Podés tener hasta
+      {CUSTOM_STYLE_LIMIT}.
+    </p>
+  </header>
+
+  {atLimit ? (
+    <Alert variant="error" message={`Llegaste al máximo de ${String(CUSTOM_STYLE_LIMIT)} estilos.`}>
+      <div class="alert-actions">
+        <a class="button is-quiet" href="/admin/estilos">
+          Volver a Mis estilos
+        </a>
+      </div>
+    </Alert>
+  ) : (
+    <form class="admin-form" method="post" action={actions.styles.create} novalidate>
+      {message && <Alert variant="error" message={message} />}
+      <input type="hidden" name="id" value={requestId} />
+      <div class="field">
+        <label for="name">Nombre</label>
+        <input
+          id="name"
+          name="name"
+          required
+          maxlength={NAME_MAX_LENGTH}
+          autocomplete="off"
+          value={values["name"] ?? ""}
+          aria-describedby={fields["name"] ? "name-error name-hint" : "name-hint"}
+          aria-invalid={fields["name"] ? "true" : undefined}
+        />
+        <p class="field-hint" id="name-hint">
+          Solo lo ves vos, para reconocerlo.
+        </p>
+        {fields["name"] && (
+          <p class="field-error" id="name-error">
+            {fields["name"]}
+          </p>
+        )}
+      </div>
+      <fieldset
+        class="field choice-group"
+        aria-describedby={fields["base"] ? "base-error base-hint" : "base-hint"}
+      >
+        <legend>Base</legend>
+        <p class="field-hint" id="base-hint">
+          Aporta la estructura y su detalle propio, como el hilo de Patchera.
+        </p>
+        {THEME_FAMILIES.map((family) => (
+          <div class="theme-family">
+            <p class="theme-family-name">{FAMILY_NAMES[family].name}</p>
+            <div class="theme-options">
+              {THEMES.filter(
+                (theme) => THEME_RULES[theme].family === family && THEME_RULES[theme].available,
+              ).map((theme) => (
+                <label class="theme-option">
+                  <input type="radio" name="base" value={theme} checked={chosenBase === theme} />
+                  <ThemeSample theme={theme} mode={panelMode} initial={initial} />
+                  <span class="choice-name">{THEME_NAMES[theme].name}</span>
+                  <span class="choice-hint">{THEME_NAMES[theme].hint}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+        {fields["base"] && (
+          <p class="field-error" id="base-error">
+            {fields["base"]}
+          </p>
+        )}
+      </fieldset>
+      <div class="admin-form-actions">
+        <button type="submit" class="button">
+          Crear estilo
+        </button>
+        <a class="button is-quiet" href="/admin/estilos">
+          Cancelar
+        </a>
+      </div>
+    </form>
+  )}
+</AdminLayout>

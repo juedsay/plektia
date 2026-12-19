@@ -29,6 +29,7 @@ import { updateSection } from "@/application/sections/update-section";
 import { selectPage } from "@/application/pages/select-page";
 import { removePageAvatar, setPageAvatar } from "@/application/pages/set-page-avatar";
 import { updatePageSettings } from "@/application/pages/update-page-settings";
+import { createStyle } from "@/application/styles/create-style";
 import { formFields, toFormResult } from "@/actions/form-result";
 import { ok } from "@/domain/result";
 import {
@@ -422,6 +423,17 @@ export const server = {
           fields: {},
           values: {},
         };
+      },
+    }),
+  },
+  styles: {
+    /** `{ id, name, base }`: un estilo propio nuevo, con los valores de su base. */
+    create: defineAction({
+      accept: "form",
+      handler: async (form, context) => {
+        const { styles } = await repositoriesOf(context);
+        const values = formFields(form);
+        return toFormResult(await createStyle({ styles })(values), values);
       },
     }),
   },

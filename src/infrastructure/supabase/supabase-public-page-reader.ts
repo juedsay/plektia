@@ -9,10 +9,10 @@ import type {
   PublicProfileDirectory,
 } from "@/application/ports/public-page-reader";
 import type { Handle } from "@/domain/handle";
-import { MAX_RADIUS } from "@/domain/custom-style";
 import { LINK_HIGHLIGHTS, LINK_KINDS, LINK_PLACEMENTS } from "@/domain/link";
 import { ACCENTS, COLOR_MODES, LINK_SHAPES, NAME_FONTS } from "@/domain/page";
 import { PROVIDERS } from "@/domain/provider";
+import { StyleTokensSchema } from "@/infrastructure/supabase/custom-style-tokens";
 import type { Database } from "@/infrastructure/supabase/database.types";
 
 // Las columnas JSON de la vista no tienen tipo en TypeScript: se validan antes de
@@ -56,26 +56,8 @@ const PublicLinkSchema = z.object({
     .transform((path) => path ?? null),
 });
 
-// El estilo propio de la página: la base valida el formato con un check; acá
-// se vuelve a validar antes de que llegue al CSS.
-const HexColor = z.string().regex(/^#[0-9a-f]{6}$/);
-const ModeColors = z.strictObject({
-  bg: HexColor,
-  surface: HexColor,
-  fg: HexColor,
-  accent: HexColor,
-  live: HexColor,
-});
 const CustomStyleSchema = z
-  .object({
-    base: z.enum(THEMES),
-    tokens: z.strictObject({
-      colors: z.strictObject({ dark: ModeColors, light: ModeColors }),
-      nameFont: z.enum(NAME_FONTS),
-      linkShape: z.enum(LINK_SHAPES),
-      radius: z.number().int().min(0).max(MAX_RADIUS),
-    }),
-  })
+  .object({ base: z.enum(THEMES), tokens: StyleTokensSchema })
   .transform(({ base, tokens }) => ({ base, ...tokens }));
 
 const RowSchema = z.object({

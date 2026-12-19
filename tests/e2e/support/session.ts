@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { BrowserContext } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
+import { startingStyle, type StyleColors } from "../../../src/domain/custom-style";
 import { createSupabaseServerClient } from "../../../src/infrastructure/supabase/server-client";
 
 // No se puede automatizar el login real con GitHub ni Google (SPEC-identity,
@@ -94,6 +95,43 @@ export async function resetPagesOf(ownerId: string) {
   if (removed.error) throw removed.error;
   const reset = await admin.from("profiles").update({ last_page_id: null }).eq("id", ownerId);
   if (reset.error) throw reset.error;
+}
+
+/**
+ * Un cliente con la sesión de un usuario del seed. Los estilos propios se cargan
+ * así y no con la API admin: la validación de sus tokens solo la ejecuta
+ * `authenticated`.
+ */
+async function clientAs(email: string) {
+  const supabase = localSupabase();
+  const session = await verifiedSession(supabase, email);
+  const client = createClient(supabase.url, supabase.publishableKey, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${session.access_token}` } },
+  });
+  return { client, userId: session.user.id };
+}
+
+/** Borra los estilos propios de una cuenta del seed (para dejar todo como estaba). */
+export async function removeCustomStylesAs(email: string) {
+  const { client, userId } = await clientAs(email);
+  const { error } = await client.from("custom_styles").delete().eq("owner_id", userId);
+  if (error) throw error;
+}
+
+/** Carga estilos propios sobre Patchera; `darkColors` pisa colores del modo oscuro. */
+export async function insertCustomStylesAs(
+  email: string,
+  count: number,
+  darkColors: Partial<StyleColors> = {},
+) {
+  const { client } = await clientAs(email);
+  const { name, base, colors, ...shape } = startingStyle("tecnico", "De prueba");
+  const tokens = { ...shape, colors: { ...colors, dark: { ...colors.dark, ...darkColors } } };
+  const { error } = await client
+    .from("custom_styles")
+    .insert(Array.from({ length: count }, () => ({ name, base, tokens })));
+  if (error) throw error;
 }
 
 /** Restaura la presentación de una página (los tests que la editan la dejan como estaba). */
@@ -229,15 +267,10 @@ export async function insertLink(
  * no cambia cuál es su página actual, que otras pruebas en paralelo usan).
  */
 export async function createPageAs(email: string, pageId: string, handle: string) {
-  const supabase = localSupabase();
-  const session = await verifiedSession(supabase, email);
-  const owner = createClient(supabase.url, supabase.publishableKey, {
-    auth: { persistSession: false },
-    global: { headers: { Authorization: `Bearer ${session.access_token}` } },
-  });
-  const { error } = await owner
+  const { client, userId } = await clientAs(email);
+  const { error } = await client
     .from("pages")
-    .insert({ id: pageId, owner_id: session.user.id, handle, display_name: "Estadísticas E2E" });
+    .insert({ id: pageId, owner_id: userId, handle, display_name: "Estadísticas E2E" });
   if (error) throw error;
 }
 

@@ -17,7 +17,7 @@ import Alert from "@/ui/components/Alert.astro";
 import Isotype from "@/ui/components/Isotype.astro";
 import PageSwitcher from "@/ui/components/admin/PageSwitcher.astro";
 
-type Section = "home" | "page" | "stats" | "connections" | "new-page" | "users";
+type Section = "home" | "page" | "styles" | "stats" | "connections" | "new-page" | "users";
 
 interface Props {
   title: string;
@@ -115,6 +115,22 @@ const publicUrl = currentPage ? new URL(`/${currentPage.handle}`, Astro.url).hre
                   <path d="M5 20a7 7 0 0 1 14 0"></path>
                 </svg>
                 <span>Página</span>
+              </a>
+            </li>
+            <li>
+              <a href="/admin/estilos" aria-current={section === "styles" ? "page" : undefined}>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 4s6 6.2 6 10.2a6 6 0 0 1-12 0C6 10.2 12 4 12 4Z"></path>
+                </svg>
+                <span>Estilos</span>
               </a>
             </li>
             <li>

@@ -594,7 +594,7 @@
 - [ ] Un estilo propio cargado por seed se ve en la página pública, rápido y sin CSS ajeno.
 - [ ] Revisión con vos antes de la parte del panel.
 
-- [ ] **Tarea 39d: "Mis estilos": ver y crear** · M · Deps: 39b
+- [x] **Tarea 39d: "Mis estilos": ver y crear** · M · Deps: 39b
   - Puerto y repositorio de Supabase, casos de uso de listar y crear (con id del cliente, idempotente) y las Actions.
   - Panel → Estilos en la navegación: la lista con miniaturas y "Crear estilo" (nombre y base).
   - **Aceptación:**
