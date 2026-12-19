@@ -554,7 +554,7 @@
 
 ## F12 · Estilos propios → ENTREGA 9 ([SPEC-custom-styles](../SPEC-custom-styles.md))
 
-- [ ] **Tarea 39a: El formato de un estilo propio** · S · Deps: 38d
+- [x] **Tarea 39a: El formato de un estilo propio** · S · Deps: 38d
   - `src/domain/custom-style.ts`:
     - esquema con Zod (base, nombre, 5 colores por modo, tipografía, forma y redondeo);
     - derivación de los 12 tokens de DESIGN.md;
@@ -565,7 +565,7 @@
     - el tono sugerido cumple de verdad;
     - `customStyleCss` no emite nada fuera de `#rrggbb` y enteros, ni con entradas armadas para inyectar (`}`, `;`, `url(`, `</style>`).
   - **Verificar:** `pnpm test`, cobertura de ramas ≥ 80 %.
-- [ ] **Tarea 39b: La base de los estilos propios** · M · Deps: 39a
+- [x] **Tarea 39b: La base de los estilos propios** · M · Deps: 39a
   - Migración:
     - tabla `custom_styles` con RLS y grants por columna;
     - `pages.custom_style_id` (`on delete set null`);
@@ -614,7 +614,7 @@
     - aviso de contraste junto a cada color y "Usar el más cercano que cumple";
     - tipografía, forma y redondeo.
   - Vista previa con `?borrador&customStyle=…`, barra flotante, Descartar y atajos.
-  - Guardar exige la versión leída, recalcula `meets_aaa` y purga las páginas que lo usan.
+  - Guardar exige la versión leída y purga las páginas que lo usan (`meets_aaa` lo recalcula la base en cada escritura).
   - **Aceptación:**
     - cada cambio se ve antes de guardar;
     - un estilo con contraste bajo se guarda con aviso y queda marcado;
