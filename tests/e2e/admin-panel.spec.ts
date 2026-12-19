@@ -163,14 +163,16 @@ test.describe("panel: presentación de la página (/admin/page)", () => {
     await signIn(context, baseURL ?? "", "member@plektia.test");
   });
 
-  test("muestra lo guardado y los diez estilos para elegir", async ({ page }) => {
+  test("muestra lo guardado, los estilos propios y los diez de Plektia", async ({ page }) => {
     await page.goto("/admin/page");
     await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Miembro Demo");
     await expect(page.getByLabel("Bio")).toHaveValue(
       "Perfil de prueba con 50 links para medir el rendimiento.",
     );
-    await expect(page.getByRole("radio", { name: /^Patchera/ })).toBeChecked();
-    await expect(page.locator('input[name="theme"]')).toHaveCount(10);
+    // El estilo propio del seed es el que usa la página; lo suyo no se elige acá.
+    await expect(page.getByRole("radio", { name: /^Mar de noche/ })).toBeChecked();
+    await expect(page.locator('input[name="theme"]')).toHaveCount(11);
+    await expect(page.locator("#forma")).toBeHidden();
     await expect(page.locator('input[name="theme"]:disabled')).toHaveCount(0);
     await expect(page.getByRole("checkbox", { name: /Mostrar @miembro-demo/ })).toBeChecked();
     expect(await violations(page)).toEqual([]);

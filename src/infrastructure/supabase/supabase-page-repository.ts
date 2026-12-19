@@ -4,10 +4,11 @@ import type { WriteError } from "@/application/ports/link-repository";
 import type {
   Page,
   PageReader,
+  PageUpdate,
   PageWriteError,
   PageWriter,
 } from "@/application/ports/page-repository";
-import type { PageDraft, PageSettings } from "@/domain/page";
+import type { PageDraft } from "@/domain/page";
 import { err, ok, type Result } from "@/domain/result";
 import type { Database, Tables } from "@/infrastructure/supabase/database.types";
 import { unexpectedDatabaseError, writeFailure } from "@/infrastructure/supabase/write-errors";
@@ -24,12 +25,13 @@ type PageRow = Pick<
   | "accent"
   | "link_shape"
   | "name_font"
+  | "custom_style_id"
   | "show_handle"
   | "avatar_path"
 >;
 
 const PAGE_COLUMNS =
-  "id, handle, display_name, bio, theme, color_mode, accent, link_shape, name_font, show_handle, avatar_path";
+  "id, handle, display_name, bio, theme, color_mode, accent, link_shape, name_font, custom_style_id, show_handle, avatar_path";
 const UNIQUE_VIOLATION = "23505";
 
 /**
@@ -81,7 +83,7 @@ export class SupabasePageRepository implements PageReader, PageWriter {
 
   async updatePageSettings(
     pageId: string,
-    settings: PageSettings,
+    settings: PageUpdate,
   ): Promise<Result<Page, WriteError>> {
     const { data, error } = await this.client
       .from("pages")
@@ -93,6 +95,7 @@ export class SupabasePageRepository implements PageReader, PageWriter {
         accent: settings.accent,
         link_shape: settings.linkShape,
         name_font: settings.nameFont,
+        custom_style_id: settings.customStyleId,
         show_handle: settings.showHandle,
       })
       .eq("id", pageId)
@@ -139,6 +142,7 @@ export function toPage(row: PageRow): Page {
     accent: row.accent,
     linkShape: row.link_shape,
     nameFont: row.name_font,
+    customStyleId: row.custom_style_id,
     showHandle: row.show_handle,
     avatarPath: row.avatar_path,
   };

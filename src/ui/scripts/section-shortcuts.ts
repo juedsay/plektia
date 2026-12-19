@@ -41,11 +41,13 @@ export function connectSectionShortcuts(nav: HTMLElement): void {
   // La parte actual es la última cuyo título ya pasó por debajo de los atajos;
   // al final de la página, la última (puede no llegar a subir tanto).
   const current = () => {
+    // Con un estilo propio, los grupos que define el estilo están ocultos.
+    const visible = sections.filter((section) => !section.hidden);
     const line = nav.getBoundingClientRect().bottom + 24;
     const atBottom =
       window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-    if (atBottom) return sections.at(-1);
-    return sections.filter((section) => section.getBoundingClientRect().top <= line).at(-1);
+    if (atBottom) return visible.at(-1);
+    return visible.filter((section) => section.getBoundingClientRect().top <= line).at(-1);
   };
 
   // Al tocar un atajo, queda marcado ese mientras dura el salto.

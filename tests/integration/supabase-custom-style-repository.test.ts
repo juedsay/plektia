@@ -4,17 +4,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { deleteStyle } from "@/application/styles/delete-style";
 import { duplicateStyle } from "@/application/styles/duplicate-style";
 import { renameStyle } from "@/application/styles/rename-style";
+import { updatePageSettings } from "@/application/pages/update-page-settings";
 import { updateStyle } from "@/application/styles/update-style";
 import { createStyle } from "@/application/styles/create-style";
 import { CUSTOM_STYLE_LIMIT, startingStyle } from "@/domain/custom-style";
 import { THEMES } from "@/domain/theme";
 import type { Database } from "@/infrastructure/supabase/database.types";
 import { SupabaseCustomStyleRepository } from "@/infrastructure/supabase/supabase-custom-style-repository";
+import { SupabasePageRepository } from "@/infrastructure/supabase/supabase-page-repository";
 
 import { RecordingPageCache } from "../unit/application/fakes/recording-page-cache";
 import { clientFor } from "./session-client";
 
 const OWNER_ID = "11111111-1111-4111-8111-111111111111";
+const OWNER_SECOND_PAGE_ID = "9a9e0000-0000-4000-8000-000000000002";
 const MEMBER_ID = "22222222-2222-4222-8222-222222222222";
 // El estilo del seed, que usa /miembro-demo.
 const MEMBER_STYLE_ID = "c5000000-0000-4000-8000-0000000000d1";
@@ -48,6 +51,33 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
     await repo.createStyle(startingStyle("punto", "Primero"));
     await repo.createStyle(startingStyle("corcho", "Segundo"));
     expect((await repo.listOwn()).map((style) => style.name)).toEqual(["Segundo", "Primero"]);
+  });
+
+  it("una página propia lo usa y vuelve a una variante; uno ajeno se rechaza", async () => {
+    const pages = new SupabasePageRepository(ownerClient, OWNER_ID);
+    const page = (await pages.listOwn()).find(({ id }) => id === OWNER_SECOND_PAGE_ID);
+    if (!page) throw new Error("falta la segunda página del owner");
+    const style = await repo.createStyle(startingStyle("punto", "Mi lana"));
+    if (!style.ok) throw new Error("no se creó el estilo");
+    const update = updatePageSettings({ pages, styles: repo, cache: new RecordingPageCache() });
+    const settings = { ...page, bio: page.bio ?? "", pageId: page.id };
+    try {
+      expect(await update({ ...settings, customStyleId: style.value.id })).toMatchObject({
+        ok: true,
+        value: { customStyleId: style.value.id, theme: "punto" },
+      });
+      expect((await repo.listOwn())[0]?.pages).toMatchObject([{ handle: page.handle }]);
+      expect(await update({ ...settings, customStyleId: null })).toMatchObject({
+        ok: true,
+        value: { customStyleId: null, theme: page.theme },
+      });
+      // Aunque el caso de uso no lo revisara, la base no deja usar uno ajeno.
+      expect(
+        await pages.updatePageSettings(page.id, { ...page, customStyleId: MEMBER_STYLE_ID }),
+      ).toEqual({ ok: false, error: "not_found" });
+    } finally {
+      await pages.updatePageSettings(page.id, page);
+    }
   });
 
   it("cada estilo trae las páginas que lo usan", async () => {

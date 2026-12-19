@@ -134,7 +134,7 @@ export async function insertCustomStylesAs(
   if (error) throw error;
 }
 
-/** Pone en una página el único estilo propio de la cuenta (desde el panel llega con la 39g). */
+/** Pone en una página el único estilo propio de la cuenta, sin pasar por el panel. */
 export async function useOnlyCustomStyleAs(email: string, pageId: string) {
   const { client, userId } = await clientAs(email);
   const style = await client.from("custom_styles").select("id").eq("owner_id", userId).single();

@@ -25,6 +25,7 @@ const PAGE: Page = {
   accent: "hueso",
   linkShape: "rows",
   nameFont: "bricolage",
+  customStyleId: null,
   showHandle: true,
   avatarPath: null,
 };

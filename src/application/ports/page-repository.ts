@@ -23,9 +23,16 @@ export interface Page {
   readonly accent: Accent;
   readonly linkShape: LinkShape;
   readonly nameFont: NameFont;
+  /** El estilo propio que usa (SPEC-custom-styles), o `null` si usa una variante. */
+  readonly customStyleId: string | null;
   readonly showHandle: boolean;
   /** Ruta del avatar en el bucket (`{owner_id}/{uuid}.webp`), o `null` si no tiene. */
   readonly avatarPath: string | null;
+}
+
+/** La presentación de una página, con el estilo propio elegido (o `null`: una variante). */
+export interface PageUpdate extends PageSettings {
+  readonly customStyleId: string | null;
 }
 
 /** Además de los de escritura, el handle puede estar usado por otra página. */
@@ -41,8 +48,8 @@ export interface PageReader {
 export interface PageWriter {
   /** Con `id`, el alta va con ese id (el caso de uso devuelve la existente si se repite). */
   createPage(draft: PageDraft, id?: string): Promise<Result<Page, PageWriteError>>;
-  /** Cambia el nombre, la bio, el tema y si se muestra el @handle de una página propia. */
-  updatePageSettings(pageId: string, settings: PageSettings): Promise<Result<Page, WriteError>>;
+  /** Cambia la presentación de una página propia. Un estilo ajeno o borrado da `not_found`. */
+  updatePageSettings(pageId: string, settings: PageUpdate): Promise<Result<Page, WriteError>>;
   /** Cambia (o saca, con `null`) el avatar de una página propia. */
   setAvatar(pageId: string, avatarPath: string | null): Promise<Result<Page, WriteError>>;
   /** Recuerda la página elegida para abrirla al volver al panel. */

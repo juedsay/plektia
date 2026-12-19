@@ -77,7 +77,7 @@ export type Database = {
           meets_aaa: boolean;
           name: string;
           owner_id: string;
-          tokens: Json;
+          tokens: NonNullable<Json>;
           updated_at: string;
           version: number;
         };
@@ -89,7 +89,7 @@ export type Database = {
           meets_aaa?: boolean;
           name: string;
           owner_id?: string;
-          tokens: Json;
+          tokens: NonNullable<Json>;
           updated_at?: string;
           version?: number;
         };
@@ -100,7 +100,7 @@ export type Database = {
           meets_aaa?: boolean;
           name?: string;
           owner_id?: string;
-          tokens?: Json;
+          tokens?: NonNullable<Json>;
           updated_at?: string;
           version?: number;
         };
@@ -901,6 +901,7 @@ export type Database = {
           bio: string | null;
           color_mode: Database["public"]["Enums"]["color_mode"];
           created_at: string;
+          custom_style_id: string | null;
           display_name: string;
           handle: string;
           id: string;
@@ -950,6 +951,7 @@ export type Database = {
         Returns: undefined;
       };
       owner_read_allowed: { Args: Record<PropertyKey, never>; Returns: boolean };
+      page_custom_style: { Args: { p_page_id: string }; Returns: Json };
       page_link_clicks: {
         Args: { p_from: string; p_page: string; p_to: string };
         Returns: {
