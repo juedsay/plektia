@@ -11,6 +11,7 @@ import {
   updatePageByMcp,
 } from "@/infrastructure/supabase/mcp-rpc-writers";
 import type { SupabaseConfig } from "@/infrastructure/supabase/server-client";
+import { SupabaseCustomStyleRepository } from "@/infrastructure/supabase/supabase-custom-style-repository";
 import { SupabaseLinkMediaRepository } from "@/infrastructure/supabase/supabase-link-media-repository";
 import { SupabaseLinkRepository } from "@/infrastructure/supabase/supabase-link-repository";
 import { SupabasePageRepository } from "@/infrastructure/supabase/supabase-page-repository";
@@ -38,6 +39,7 @@ export function createMcpWorkspace(
     caller,
     origin: options.origin,
     pages: new SupabasePageRepository(client, caller.userId),
+    styles: new SupabaseCustomStyleRepository(client, caller.userId),
     linksOf: (pageId) => new SupabaseLinkRepository(client, pageId),
     writerOf: (pageId, confirmTitle) => new McpRpcLinkWriter(client, pageId, confirmTitle ?? null),
     mediaOf: (pageId) =>

@@ -385,6 +385,78 @@ test("usar un estilo propio: se elige en Página, se ve antes de guardar y en la
   }
 });
 
+test("el recorrido completo: crear, editar, usar, verlo en público en claro y oscuro, y borrar", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  const pageId = "5a7a0000-0000-4000-8000-0000000000e9";
+  const handle = "e2e-estilo-completo";
+  await deletePage(pageId);
+  // Quien visita la página: sin sesión.
+  const visitor = await browser.newContext({
+    baseURL: baseURL ?? "",
+    extraHTTPHeaders: { "cf-connecting-ip": `2001:db8:39::${randomBytes(2).toString("hex")}` },
+  });
+  try {
+    await createPageAs(ACCOUNT, pageId, handle);
+    await workOn(context, baseURL ?? "", pageId);
+
+    await page.goto("/admin/estilos/nuevo");
+    await page.getByLabel("Nombre", { exact: true }).fill("De punta a punta");
+    await page.getByRole("radio", { name: /^Punto/ }).check();
+    await page.getByRole("button", { name: "Crear estilo" }).click();
+    await expect(page).toHaveURL(/\?creado$/);
+
+    await page.getByRole("link", { name: "Editar De punta a punta" }).click();
+    for (const [tab, color] of [
+      ["Oscuro", "#101820"],
+      ["Claro", "#f4f8ff"],
+    ] as const) {
+      await page.getByRole("tab", { name: tab }).click();
+      await page
+        .getByRole("tabpanel", { name: tab })
+        .getByLabel("Fondo", { exact: true })
+        .fill(color);
+    }
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+
+    await page.goto("/admin/page");
+    await page.getByRole("radio", { name: /^De punta a punta/ }).check();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+
+    const publicPage = await visitor.newPage();
+    for (const [colorScheme, background] of [
+      ["dark", "rgb(16, 24, 32)"],
+      ["light", "rgb(244, 248, 255)"],
+    ] as const) {
+      await publicPage.emulateMedia({ colorScheme });
+      await publicPage.goto(`/${handle}`);
+      await expect(publicPage.locator("body")).toHaveAttribute("data-theme", "punto");
+      await expect(publicPage.locator("body")).toHaveCSS("background-color", background);
+      // Un estilo que cumple AAA deja la página pública sin violaciones.
+      expect(await violations(publicPage)).toEqual([]);
+    }
+    expect(await publicPage.content()).not.toContain("De punta a punta");
+
+    await page.goto("/admin/estilos");
+    const card = page.locator(".style-card");
+    await expect(card).not.toContainText("Contraste bajo");
+    await card.locator("summary", { hasText: "Borrar" }).click();
+    await card.getByRole("button", { name: "Sí, borrar De punta a punta" }).click();
+    await expect(page).toHaveURL(/\?borrado$/);
+    await publicPage.reload();
+    await expect(publicPage.locator("body")).toHaveAttribute("data-theme", "punto");
+    await expect(publicPage.locator("[data-custom-style]")).toHaveCount(0);
+  } finally {
+    await visitor.close();
+    await deletePage(pageId);
+  }
+});
+
 test("sin JavaScript también se elige y se guarda; un estilo borrado en el medio se avisa", async ({
   browser,
   baseURL,

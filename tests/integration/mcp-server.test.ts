@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, inject, it } from "vitest";
 
 import { createMcpWorkspace } from "@/composition/mcp";
+import { startingStyle } from "@/domain/custom-style";
 import { err } from "@/domain/result";
 import { createMcpServer } from "@/infrastructure/mcp/server";
 import { SupabaseMcpTokenVerifier } from "@/infrastructure/mcp/token-verifier";
@@ -84,6 +85,30 @@ describe("servidor MCP contra Supabase", () => {
       kind: null,
     });
     expect(forced).toEqual(err("forbidden"));
+  });
+
+  it("get_page informa el nombre del estilo propio que usa la página", async () => {
+    const { name, base, ...tokens } = startingStyle("punto", `MCP ${randomUUID().slice(0, 8)}`);
+    const style = await owner
+      .from("custom_styles")
+      .insert({ name, base, tokens })
+      .select("id")
+      .single();
+    if (style.error) throw style.error;
+    try {
+      const used = await owner
+        .from("pages")
+        .update({ custom_style_id: style.data.id })
+        .eq("id", pageId);
+      expect(used.error).toBeNull();
+      const { accessToken } = await connect(owner, false);
+      const client = await mcpClientFor(accessToken);
+      const page = await client.callTool({ name: "get_page", arguments: {} });
+      expect(page.isError).toBeFalsy();
+      expect(textOf(page)).toContain(`"customStyle": "${name}"`);
+    } finally {
+      await owner.from("custom_styles").delete().eq("id", style.data.id);
+    }
   });
 
   it("edición: crea (sin duplicar), edita y borra con el título exacto", async () => {
