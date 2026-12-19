@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createStyle } from "@/application/styles/create-style";
+import { deleteStyle } from "@/application/styles/delete-style";
+import { duplicateStyle } from "@/application/styles/duplicate-style";
+import { renameStyle } from "@/application/styles/rename-style";
 import { listStyles } from "@/application/styles/list-styles";
 import { CUSTOM_STYLE_LIMIT, startingStyle } from "@/domain/custom-style";
 
 import { InMemoryCustomStyleRepository } from "./fakes/in-memory-custom-style-repository";
+import { RecordingPageCache } from "./fakes/recording-page-cache";
 
 const REQUEST_ID = "7d3e2f1a-0b9c-4d8e-a7f6-5e4d3c2b1a09";
 
@@ -96,5 +100,102 @@ describe("createStyle", () => {
       repo.createStyle = () => Promise.resolve({ ok: false, error: "conflict" });
       expect(await createStyle({ styles: repo })(input)).toEqual({ ok: false, error: "conflict" });
     });
+  });
+});
+
+const SOURCE_ID = "aaaaaaaa-0000-4000-8000-000000000001";
+
+function addSource(name = "Original", handles: readonly string[] = []) {
+  repo.styles.push({
+    ...startingStyle("corcho", name),
+    radius: 3,
+    id: SOURCE_ID,
+    meetsAaa: true,
+    version: 2,
+    pages: handles.map((handle) => ({ handle, displayName: handle })),
+  });
+}
+
+describe("duplicateStyle", () => {
+  it("copia los tokens, no las páginas que lo usan, y un doble clic deja una copia", async () => {
+    addSource("Original", ["mi-pagina"]);
+    const input = { id: REQUEST_ID, sourceId: SOURCE_ID };
+    const first = await duplicateStyle({ styles: repo })(input);
+    expect(first).toMatchObject({
+      ok: true,
+      value: { id: REQUEST_ID, name: "Copia de Original", base: "corcho", radius: 3, pages: [] },
+    });
+    expect(await duplicateStyle({ styles: repo })(input)).toEqual(first);
+    expect(repo.styles).toHaveLength(2);
+  });
+
+  it("un nombre largo se corta para que entre", async () => {
+    addSource("x".repeat(40));
+    await duplicateStyle({ styles: repo })({ id: REQUEST_ID, sourceId: SOURCE_ID });
+    const name = repo.styles[1]?.name ?? "";
+    expect(name).toHaveLength(40);
+    expect(name).toMatch(/^Copia de x+…$/);
+  });
+
+  it("respeta el tope, y un estilo que no es propio no existe", async () => {
+    expect(await duplicateStyle({ styles: repo })({ sourceId: SOURCE_ID })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    addSource();
+    await fillUpTo(CUSTOM_STYLE_LIMIT);
+    expect(await duplicateStyle({ styles: repo })({ sourceId: SOURCE_ID })).toEqual({
+      ok: false,
+      error: "limit_reached",
+    });
+  });
+});
+
+describe("renameStyle", () => {
+  const input = { id: SOURCE_ID, version: 2, name: " Nuevo " };
+
+  it("cambia el nombre, y un doble clic no da conflicto", async () => {
+    addSource();
+    const first = await renameStyle({ styles: repo })(input);
+    expect(first).toMatchObject({ ok: true, value: { name: "Nuevo", version: 3 } });
+    expect(await renameStyle({ styles: repo })(input)).toEqual(first);
+  });
+
+  it("si otro lo renombró distinto, es un conflicto", async () => {
+    addSource();
+    await renameStyle({ styles: repo })({ ...input, name: "Otro" });
+    expect(await renameStyle({ styles: repo })(input)).toEqual({ ok: false, error: "conflict" });
+  });
+
+  it.each([{ name: "" }, { version: Number("x") }])("rechaza %o", async (change) => {
+    addSource();
+    expect(await renameStyle({ styles: repo })({ ...input, ...change })).toMatchObject({
+      ok: false,
+      error: { kind: "invalid_input" },
+    });
+  });
+});
+
+describe("deleteStyle", () => {
+  const input = { id: SOURCE_ID, version: 2 };
+
+  it("borra, purga las páginas que lo usaban, y borrar de nuevo no da error", async () => {
+    const cache = new RecordingPageCache();
+    addSource("Original", ["una", "otra"]);
+    expect(await deleteStyle({ styles: repo, cache })(input)).toMatchObject({ ok: true });
+    expect(repo.styles).toHaveLength(0);
+    expect(cache.purged).toEqual(["profile:una", "profile:otra"]);
+    expect(await deleteStyle({ styles: repo, cache })(input)).toMatchObject({ ok: true });
+  });
+
+  it("si cambió desde que se leyó, no borra ni purga", async () => {
+    const cache = new RecordingPageCache();
+    addSource("Original", ["una"]);
+    expect(await deleteStyle({ styles: repo, cache })({ ...input, version: 1 })).toEqual({
+      ok: false,
+      error: "conflict",
+    });
+    expect(repo.styles).toHaveLength(1);
+    expect(cache.purged).toEqual([]);
   });
 });

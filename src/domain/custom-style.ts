@@ -3,7 +3,7 @@ import { z } from "zod";
 import { invalidInput, type InvalidInput } from "@/domain/errors";
 import { LINK_SHAPES, NAME_FONTS, type Accent, type LinkShape, type NameFont } from "@/domain/page";
 import { err, ok, type Result } from "@/domain/result";
-import { safeLine, validate } from "@/domain/text";
+import { safeLine, toSafeLine, validate } from "@/domain/text";
 import { effectiveAppearance, isAvailableTheme, THEME_RULES, type Theme } from "@/domain/theme";
 
 // Un estilo propio (SPEC-custom-styles): una base (una de las diez variantes,
@@ -331,6 +331,20 @@ const NewStyleSchema = z.object({ name: StyleName, base: StyleBase });
 export function parseNewStyle(raw: unknown): Result<CustomStyleTokens, InvalidInput> {
   const parsed = validate(NewStyleSchema, raw);
   return parsed.ok ? ok(startingStyle(parsed.value.base, parsed.value.name)) : parsed;
+}
+
+const StyleNameSchema = z.object({ name: StyleName });
+
+/** "Renombrar": solo el nombre nuevo. */
+export function parseStyleName(raw: unknown): Result<{ readonly name: string }, InvalidInput> {
+  return validate(StyleNameSchema, raw);
+}
+
+/** "Duplicar": todo igual, con un nombre que entra en el máximo. */
+export function copyOfStyle(style: CustomStyleTokens): CustomStyleTokens {
+  const { base, colors, nameFont, linkShape, radius } = style;
+  const name = toSafeLine(`Copia de ${style.name}`, NAME_MAX_LENGTH) ?? "Copia";
+  return { name, base, colors, nameFont, linkShape, radius };
 }
 
 // ── Colores ─────────────────────────────────────────────────────────────────

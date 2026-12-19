@@ -22,4 +22,8 @@ export interface CustomStyleReader {
 export interface CustomStyleWriter {
   /** Con `id`, el alta va con ese id (el caso de uso devuelve el existente si se repite). */
   createStyle(style: CustomStyleTokens, id?: string): Promise<Result<CustomStyle, WriteError>>;
+  /** Con la versión leída: si cambió en el medio, `conflict`. */
+  renameStyle(id: string, version: number, name: string): Promise<Result<CustomStyle, WriteError>>;
+  /** Las páginas que lo usan quedan sin estilo propio: vuelven a su variante. */
+  deleteStyle(id: string, version: number): Promise<Result<void, WriteError>>;
 }

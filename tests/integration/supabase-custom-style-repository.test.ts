@@ -1,12 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { deleteStyle } from "@/application/styles/delete-style";
+import { duplicateStyle } from "@/application/styles/duplicate-style";
+import { renameStyle } from "@/application/styles/rename-style";
 import { createStyle } from "@/application/styles/create-style";
 import { CUSTOM_STYLE_LIMIT, startingStyle } from "@/domain/custom-style";
 import { THEMES } from "@/domain/theme";
 import type { Database } from "@/infrastructure/supabase/database.types";
 import { SupabaseCustomStyleRepository } from "@/infrastructure/supabase/supabase-custom-style-repository";
 
+import { RecordingPageCache } from "../unit/application/fakes/recording-page-cache";
 import { clientFor } from "./session-client";
 
 const OWNER_ID = "11111111-1111-4111-8111-111111111111";
@@ -74,6 +78,43 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
     expect(
       await createStyle({ styles: repo })({ id: MEMBER_STYLE_ID, name: "Ajeno", base: "punto" }),
     ).toEqual({ ok: false, error: "conflict" });
+  });
+
+  it("duplica, renombra y borra; repetir cada pedido no cambia nada", async () => {
+    const created = await repo.createStyle(startingStyle("punto", "Original"));
+    if (!created.ok) throw new Error("no se creó");
+    const copyId = "c0ffee00-0000-4000-8000-0000000000c6";
+    const copy = { id: copyId, sourceId: created.value.id };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await duplicateStyle({ styles: repo })(copy)).toMatchObject({
+        ok: true,
+        value: { id: copyId, name: "Copia de Original", base: "punto" },
+      });
+    }
+    expect(await repo.listOwn()).toHaveLength(2);
+
+    const rename = { id: copyId, version: 1, name: "Renombrado" };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await renameStyle({ styles: repo })(rename)).toMatchObject({
+        ok: true,
+        value: { name: "Renombrado", version: 2, meetsAaa: true },
+      });
+    }
+
+    const remove = deleteStyle({ styles: repo, cache: new RecordingPageCache() });
+    expect(await remove({ id: copyId, version: 1 })).toEqual({ ok: false, error: "conflict" });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await remove({ id: copyId, version: 2 })).toMatchObject({ ok: true });
+    }
+    expect((await repo.listOwn()).map((style) => style.name)).toEqual(["Original"]);
+  });
+
+  it("no renombra ni borra el estilo de otra cuenta", async () => {
+    expect(await repo.renameStyle(MEMBER_STYLE_ID, 1, "Ajeno")).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await repo.deleteStyle(MEMBER_STYLE_ID, 1)).toEqual({ ok: false, error: "not_found" });
   });
 
   it(`altas simultáneas: nunca pasan de ${String(CUSTOM_STYLE_LIMIT)}`, async () => {

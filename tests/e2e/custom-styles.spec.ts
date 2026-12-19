@@ -3,7 +3,14 @@ import { randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-import { insertCustomStylesAs, removeCustomStylesAs, signIn } from "./support/session";
+import {
+  createPageAs,
+  deletePage,
+  insertCustomStylesAs,
+  removeCustomStylesAs,
+  signIn,
+  useOnlyCustomStyleAs,
+} from "./support/session";
 
 // "Mis estilos" en el panel (tarea 39d, SPEC-custom-styles): ver y crear.
 const ACCOUNT = "avatar@plektia.test";
@@ -47,6 +54,7 @@ test("crear un estilo desde Punto: queda en la lista con los colores de su base"
   await expect(page.getByText("Todavía no creaste ningún estilo.")).toBeVisible();
 
   await page.getByRole("link", { name: "Crear estilo" }).click();
+  await expect(page.getByText("Podés tener hasta 20.")).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await page.getByLabel("Nombre", { exact: true }).fill("Mi lana");
   await page.getByRole("radio", { name: /^Punto/ }).check();
@@ -113,6 +121,73 @@ test("un estilo con poco contraste lleva la marca", async ({ page }) => {
   await insertCustomStylesAs(ACCOUNT, 1, { fg: "#777777" });
   await page.goto("/admin/estilos");
   await expect(page.locator(".style-card")).toContainText("Contraste bajo");
+});
+
+test("duplicar y renombrar un estilo", async ({ page }) => {
+  await insertCustomStylesAs(ACCOUNT, 1);
+  await page.goto("/admin/estilos");
+  await page.getByRole("button", { name: "Duplicar De prueba" }).click();
+  await expect(page).toHaveURL(/\?duplicado$/);
+  await expect(page.locator(".style-card")).toHaveCount(2);
+
+  const copy = page.locator(".style-card").filter({
+    has: page.getByRole("heading", { name: "Copia de De prueba" }),
+  });
+  await copy.locator("summary", { hasText: "Renombrar" }).click();
+  expect(await violations(page)).toEqual([]);
+  await copy.getByLabel("Nombre nuevo").fill("");
+  await copy.getByRole("button", { name: "Guardar nombre" }).click();
+  // El error queda junto al campo, con el formulario abierto.
+  await expect(page.getByText("El nombre no puede estar vacío.")).toBeVisible();
+  await expect(copy.getByLabel("Nombre nuevo")).toHaveAttribute("aria-invalid", "true");
+
+  await copy.getByLabel("Nombre nuevo").fill("Otro nombre");
+  await copy.getByRole("button", { name: "Guardar nombre" }).click();
+  await expect(page).toHaveURL(/\?renombrado$/);
+  await expect(page.getByRole("heading", { name: "Otro nombre" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "De prueba", exact: true })).toBeVisible();
+});
+
+test("borrar un estilo en uso: avisa en qué página y la página vuelve a su variante", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const pageId = "5a7a0000-0000-4000-8000-0000000000e5";
+  const handle = "e2e-estilo-propio";
+  await deletePage(pageId);
+  try {
+    await createPageAs(ACCOUNT, pageId, handle);
+    await insertCustomStylesAs(ACCOUNT, 1);
+    await useOnlyCustomStyleAs(ACCOUNT, pageId);
+
+    await page.goto("/admin/estilos");
+    const card = page.locator(".style-card");
+    await expect(card).toContainText(`Lo usa /${handle}`);
+    const id = await card.locator("input[name='sourceId']").inputValue();
+    const version = await card.locator("input[name='version']").first().inputValue();
+    await card.locator("summary", { hasText: "Borrar" }).click();
+    await expect(card.getByRole("listitem")).toContainText(`(/${handle})`);
+    expect(await violations(page)).toEqual([]);
+    await card.getByRole("button", { name: "Sí, borrar De prueba" }).click();
+    await expect(page).toHaveURL(/\?borrado$/);
+    await expect(page.locator(".style-card")).toHaveCount(0);
+
+    const publicPage = await (await request.get(`/${handle}`)).text();
+    expect(publicPage).toContain('data-theme="tecnico"');
+    expect(publicPage).not.toContain("data-custom-style");
+
+    // El mismo borrado otra vez (doble clic): ya está hecho, no es un error.
+    const again = await context.request.post("/_actions/styles.delete", {
+      multipart: { id, version },
+      headers: { origin: baseURL ?? "" },
+    });
+    expect(again.status()).toBe(200);
+    expect(await again.text()).not.toContain("No encontramos");
+  } finally {
+    await deletePage(pageId);
+  }
 });
 
 test("sin sesión, Estilos manda al login", async ({ playwright, baseURL }) => {
