@@ -15,6 +15,7 @@ const PAGE: PublicPage = {
   accent: "hueso",
   linkShape: "rows",
   nameFont: "bricolage",
+  customStyle: null,
   sections: [],
   unsectionedLinks: [],
 };

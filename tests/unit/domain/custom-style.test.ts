@@ -4,14 +4,17 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  appearanceWithStyle,
   BASE_STYLE_COLORS,
   contrast,
   contrastReport,
+  type CustomStyleLook,
   type CustomStyleTokens,
   customStyleCss,
   deriveTokens,
   HIGHLIGHT_TINT,
   MAX_RADIUS,
+  PAGE_CUSTOM_STYLE_ID,
   parseCustomStyle,
   startingStyle,
   type StyleColors,
@@ -36,6 +39,12 @@ function tokensOf(raw: Record<string, unknown> = {}): CustomStyleTokens {
   const parsed = parseCustomStyle(valid(raw));
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
   return parsed.value;
+}
+
+/** Lo que recibe la página pública: el estilo sin su nombre. */
+function lookOf(style: CustomStyleTokens): CustomStyleLook {
+  const { base, colors, nameFont, linkShape, radius } = style;
+  return { base, colors, nameFont, linkShape, radius };
 }
 
 describe("parseCustomStyle: el formato de un estilo propio", () => {
@@ -304,7 +313,62 @@ describe("customStyleCss: el CSS lo arma Plektia, nunca el usuario", () => {
     expect(() => customStyleCss(ID, forged)).toThrow();
   });
 
+  it("arma el CSS sin el nombre: la página pública no lo recibe", () => {
+    expect(customStyleCss(ID, lookOf(tokensOf()))).toBe(css);
+  });
+
+  it("acepta el id fijo de la página pública", () => {
+    expect(customStyleCss(PAGE_CUSTOM_STYLE_ID, tokensOf())).toContain(
+      `[data-custom-style="${PAGE_CUSTOM_STYLE_ID}"]`,
+    );
+  });
+
   it("es chico: el bloque en línea no pesa en la carga de la página", () => {
     expect(new TextEncoder().encode(css).byteLength).toBeLessThan(1600);
+  });
+});
+
+describe("appearanceWithStyle: con un estilo propio, la variante es su base", () => {
+  const page = {
+    theme: "tecnico",
+    accent: "hueso",
+    linkShape: "rows",
+    nameFont: "bricolage",
+  } as const;
+
+  it("sin estilo propio, la variante y lo elegido de la página", () => {
+    expect(appearanceWithStyle(page, null)).toEqual({
+      theme: "tecnico",
+      accent: "hueso",
+      linkShape: "rows",
+      nameFont: "bricolage",
+    });
+  });
+
+  it("con uno, su base, su tipografía y su forma", () => {
+    const style = lookOf(startingStyle("punto", "Mío"));
+    const appearance = appearanceWithStyle(page, {
+      ...style,
+      nameFont: "nunito",
+      linkShape: "pills",
+    });
+    expect(appearance).toEqual({
+      theme: "punto",
+      // Hueso no va con Punto: el acento de la base.
+      accent: THEME_RULES.punto.defaultAccent,
+      linkShape: "pills",
+      nameFont: "nunito",
+    });
+  });
+
+  it("lo que no va con la base se cambia por lo de la base", () => {
+    const style = lookOf(startingStyle("punto", "Mío"));
+    const appearance = appearanceWithStyle(page, {
+      ...style,
+      nameFont: "space_mono",
+      linkShape: "rows",
+    });
+    expect(appearance.nameFont).toBe(THEME_RULES.punto.defaultFont);
+    expect(appearance.linkShape).toBe(THEME_RULES.punto.defaultShape);
   });
 });

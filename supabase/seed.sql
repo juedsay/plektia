@@ -110,3 +110,17 @@ select '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-22222222
        'https://plektia.app/demo/' || n,
        'Descripción corta del link ' || n || ' para medir el peso real'
 from generate_series(1, 50) n;
+
+-- Estilo propio (SPEC-custom-styles): la página de 50 links usa uno sobre la
+-- base Punto, así el presupuesto de rendimiento mide también su bloque en línea.
+-- Cumple AAA en los dos modos (la base lo calcula en `meets_aaa`).
+insert into public.custom_styles (id, owner_id, name, base, tokens) values
+  ('c5000000-0000-4000-8000-0000000000d1', '22222222-2222-4222-8222-222222222222', 'Mar de noche', 'punto',
+   '{"colors": {"dark": {"bg": "#0f1f26", "surface": "#162b34", "fg": "#eef6f4", "accent": "#f7c873", "live": "#ff9c8f"},
+                "light": {"bg": "#f3f7f4", "surface": "#ffffff", "fg": "#10232b", "accent": "#6b3a00", "live": "#8a1029"}},
+     "nameFont": "nunito", "linkShape": "pills", "radius": 18}');
+
+-- Al elegir un estilo propio, `theme` queda en su base.
+update public.pages
+set custom_style_id = 'c5000000-0000-4000-8000-0000000000d1', theme = 'punto'
+where handle = 'miembro-demo';

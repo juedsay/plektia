@@ -26,6 +26,39 @@ describe("página pública contra Supabase local (seed)", () => {
     }
   });
 
+  it("trae el estilo propio de la página: la base y sus tokens, sin nombre ni autor", async () => {
+    const result = await getPage("miembro-demo");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.customStyle).toEqual({
+      base: "punto",
+      colors: {
+        dark: {
+          bg: "#0f1f26",
+          surface: "#162b34",
+          fg: "#eef6f4",
+          accent: "#f7c873",
+          live: "#ff9c8f",
+        },
+        light: {
+          bg: "#f3f7f4",
+          surface: "#ffffff",
+          fg: "#10232b",
+          accent: "#6b3a00",
+          live: "#8a1029",
+        },
+      },
+      nameFont: "nunito",
+      linkShape: "pills",
+      radius: 18,
+    });
+  });
+
+  it("una página sin estilo propio no trae ninguno", async () => {
+    const result = await getPage("juedsay");
+    expect(result.ok && result.value.customStyle).toBeNull();
+  });
+
   it("un handle que no existe da not_found", async () => {
     expect(await getPage("nadie-existe")).toEqual({ ok: false, error: "not_found" });
   });

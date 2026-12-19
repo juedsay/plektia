@@ -579,7 +579,7 @@
     - borrar deja la página en su base;
     - `0031_write_guards` en verde y `pnpm db:advisors` sin avisos.
   - **Verificar:** `pnpm db:reset && pnpm test:db && pnpm db:advisors`.
-- [ ] **Tarea 39c: La página pública con un estilo propio** · M · Deps: 39b
+- [x] **Tarea 39c: La página pública con un estilo propio** · M · Deps: 39b
   - El lector de la página pública trae los tokens.
   - `PublicLayout` suma el bloque en línea con su hash en la CSP y `data-custom-style`.
   - `effectiveAppearance` con la base.

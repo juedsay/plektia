@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 import { invalidInput, type InvalidInput } from "@/domain/errors";
-import { LINK_SHAPES, NAME_FONTS } from "@/domain/page";
+import { LINK_SHAPES, NAME_FONTS, type Accent, type LinkShape, type NameFont } from "@/domain/page";
 import { err, ok, type Result } from "@/domain/result";
 import { safeLine } from "@/domain/text";
-import { isAvailableTheme, THEME_RULES, type Theme } from "@/domain/theme";
+import { effectiveAppearance, isAvailableTheme, THEME_RULES, type Theme } from "@/domain/theme";
 
 // Un estilo propio (SPEC-custom-styles): una base (una de las diez variantes,
 // que aporta la estructura y su pieza firma) más tokens. No hay CSS escrito por
@@ -38,6 +38,17 @@ const ModeColors = z.strictObject(
   { error: "Faltan colores." },
 );
 
+const Radius = z
+  .number({ error: "El redondeo tiene que ser un número." })
+  .int({ error: "El redondeo tiene que ser un número entero." })
+  .min(0, { error: "El redondeo va de 0 a 24." })
+  .max(MAX_RADIUS, { error: "El redondeo va de 0 a 24." });
+
+const Colors = z.strictObject(
+  { dark: ModeColors, light: ModeColors },
+  { error: "Faltan colores." },
+);
+
 const CustomStyleSchema = z
   .strictObject(
     {
@@ -45,14 +56,10 @@ const CustomStyleSchema = z
       base: z
         .string({ error: "Elegí un estilo de base." })
         .refine(isAvailableTheme, { error: "Ese estilo de base no está disponible." }),
-      colors: z.strictObject({ dark: ModeColors, light: ModeColors }, { error: "Faltan colores." }),
+      colors: Colors,
       nameFont: z.enum(NAME_FONTS, { error: "Elegí una de las tipografías de la lista." }),
       linkShape: z.enum(LINK_SHAPES, { error: "Elegí filas, tarjetas o pastillas." }),
-      radius: z
-        .number({ error: "El redondeo tiene que ser un número." })
-        .int({ error: "El redondeo tiene que ser un número entero." })
-        .min(0, { error: "El redondeo va de 0 a 24." })
-        .max(MAX_RADIUS, { error: "El redondeo va de 0 a 24." }),
+      radius: Radius,
     },
     { error: "El estilo no es válido." },
   )
@@ -77,6 +84,8 @@ const CustomStyleSchema = z
     }
   });
 
+const CssInputSchema = z.strictObject({ colors: Colors, radius: Radius });
+
 export interface CustomStyleTokens {
   readonly name: string;
   readonly base: Theme;
@@ -84,6 +93,37 @@ export interface CustomStyleTokens {
   readonly nameFont: (typeof NAME_FONTS)[number];
   readonly linkShape: (typeof LINK_SHAPES)[number];
   readonly radius: number;
+}
+
+/** Lo que se ve de un estilo propio: todo menos el nombre (la página pública no lo recibe). */
+export type CustomStyleLook = Omit<CustomStyleTokens, "name">;
+
+/** El id del selector del estilo en la página pública: hay uno solo por página. */
+export const PAGE_CUSTOM_STYLE_ID = "00000000-0000-4000-8000-000000000000";
+
+/**
+ * Lo que la página usa de verdad: sin estilo propio, su variante y lo que eligió
+ * el dueño (`effectiveAppearance`); con uno, la base del estilo, con su
+ * tipografía y su forma. Si algo no va con la base, se usa lo de la base.
+ */
+export function appearanceWithStyle(
+  page: {
+    readonly theme: Theme;
+    readonly accent: Accent;
+    readonly linkShape: LinkShape;
+    readonly nameFont: NameFont;
+  },
+  style: CustomStyleLook | null,
+): { theme: Theme; accent: Accent; linkShape: LinkShape; nameFont: NameFont } {
+  if (!style) return { theme: page.theme, ...effectiveAppearance(page.theme, page) };
+  return {
+    theme: style.base,
+    ...effectiveAppearance(style.base, {
+      accent: page.accent,
+      linkShape: style.linkShape,
+      nameFont: style.nameFont,
+    }),
+  };
 }
 
 /** Un estilo propio válido, o el error de cada campo. */
@@ -499,11 +539,13 @@ function declarations(colors: StyleColors): string {
  * pieza firma son las de la base. Vuelve a validar todo: si algo no cumple el
  * formato, lanza en vez de emitir CSS.
  */
-export function customStyleCss(id: string, tokens: CustomStyleTokens): string {
+export function customStyleCss(id: string, style: CustomStyleLook): string {
   if (!UUID.test(id)) throw new Error("estilo propio: id inválido");
-  const checked = parseCustomStyle(tokens);
-  if (!checked.ok) throw new Error("estilo propio: tokens inválidos");
-  const { colors, radius } = checked.value;
+  // Solo lo que llega al CSS (la tipografía y la forma van en atributos, ya
+  // resueltas por `appearanceWithStyle`).
+  const checked = CssInputSchema.safeParse({ colors: style.colors, radius: style.radius });
+  if (!checked.success) throw new Error("estilo propio: tokens inválidos");
+  const { colors, radius } = checked.data;
   const selector = `[data-theme][data-custom-style="${id}"]`;
   const light = declarations(colors.light);
   return (

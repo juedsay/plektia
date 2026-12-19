@@ -7,7 +7,8 @@ import ProfileHeader from "@/ui/components/ProfileHeader.astro";
 import PublicLayout from "@/ui/layouts/PublicLayout.astro";
 import { iconLinksOf, listedLinks, topLinksOf } from "@/ui/view/public-link";
 import { profileJsonLd } from "@/ui/view/seo";
-import { effectiveAppearance, THEME_RULES } from "@/domain/theme";
+import { appearanceWithStyle } from "@/domain/custom-style";
+import { THEME_RULES } from "@/domain/theme";
 
 interface Props {
   page: PublicPage;
@@ -19,9 +20,10 @@ const { page, brand = false, preview = false } = Astro.props;
 // La raíz (`/`) también muestra un perfil, pero su URL canónica es siempre `/{handle}`.
 const canonical = new URL(`/${page.handle}`, Astro.url);
 const description = page.bio ?? `Todos los links de ${page.displayName} en un solo lugar.`;
-// Lo que la variante admite (SPEC-styles): si algo guardado no aplica, se usa lo suyo.
-const appearance = effectiveAppearance(page.theme, page);
-const rules = THEME_RULES[page.theme];
+// Lo que la variante admite (SPEC-styles): si algo guardado no aplica, se usa lo
+// suyo. Con un estilo propio, la variante es su base (SPEC-custom-styles).
+const appearance = appearanceWithStyle(page, page.customStyle);
+const rules = THEME_RULES[appearance.theme];
 // Sumario numera los links de corrido: con más de 99, el folio necesita tres cifras.
 const listedCount =
   page.sections.reduce((total, section) => total + listedLinks(section.links).length, 0) +
@@ -32,8 +34,9 @@ const listedCount =
   title={brand ? "Plektia · Página oficial" : `${page.displayName} · Plektia`}
   description={description}
   canonical={preview ? undefined : canonical}
-  theme={page.theme}
+  theme={appearance.theme}
   mode={page.colorMode}
+  customStyle={page.customStyle}
   accent={appearance.accent}
   nameFont={appearance.nameFont}
   type="profile"
