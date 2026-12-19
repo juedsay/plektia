@@ -99,6 +99,19 @@ describe("connectUnsavedChanges", () => {
     expect(form.hasAttribute("data-dirty")).toBe(true);
   });
 
+  it("después de un guardado que falló, está sin guardar y Descartar vuelve a pedir la pantalla", () => {
+    document.body.innerHTML = `
+      <form data-save-failed><input name="displayName" value="Otro" />
+        <p data-unsaved-status></p><button type="button" data-discard hidden></button></form>`;
+    const form = document.querySelector("form");
+    if (!form) throw new Error("falta el formulario");
+    const reopen = vi.fn();
+    connectUnsavedChanges(form, { reopen });
+    expect(form.hasAttribute("data-dirty")).toBe(true);
+    form.querySelector<HTMLButtonElement>("[data-discard]")?.click();
+    expect(reopen).toHaveBeenCalledOnce();
+  });
+
   it("salir con cambios pide confirmación; al guardar, no", () => {
     const { choose, form } = setup();
     const leave = () => {

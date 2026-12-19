@@ -1,5 +1,5 @@
 import type { WriteError } from "@/application/ports/link-repository";
-import type { CustomStyleTokens } from "@/domain/custom-style";
+import type { CustomStyleTokens, StyleSettings } from "@/domain/custom-style";
 import type { Result } from "@/domain/result";
 
 // Puertos de los estilos propios de una cuenta (SPEC-custom-styles). Como en las
@@ -24,6 +24,12 @@ export interface CustomStyleWriter {
   createStyle(style: CustomStyleTokens, id?: string): Promise<Result<CustomStyle, WriteError>>;
   /** Con la versión leída: si cambió en el medio, `conflict`. */
   renameStyle(id: string, version: number, name: string): Promise<Result<CustomStyle, WriteError>>;
+  /** Los colores, la tipografía, la forma y el redondeo. La base y el nombre no cambian. */
+  updateSettings(
+    id: string,
+    version: number,
+    settings: StyleSettings,
+  ): Promise<Result<CustomStyle, WriteError>>;
   /** Las páginas que lo usan quedan sin estilo propio: vuelven a su variante. */
   deleteStyle(id: string, version: number): Promise<Result<void, WriteError>>;
 }

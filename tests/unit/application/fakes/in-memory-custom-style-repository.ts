@@ -4,7 +4,12 @@ import type {
   CustomStyleWriter,
 } from "@/application/ports/custom-style-repository";
 import type { WriteError } from "@/application/ports/link-repository";
-import { contrastReport, CUSTOM_STYLE_LIMIT, type CustomStyleTokens } from "@/domain/custom-style";
+import {
+  contrastReport,
+  CUSTOM_STYLE_LIMIT,
+  type CustomStyleTokens,
+  type StyleSettings,
+} from "@/domain/custom-style";
 import { err, ok, type Result } from "@/domain/result";
 
 /** Estilos en memoria: imita el límite y el id único. Las garantías reales las prueba la base. */
@@ -37,13 +42,30 @@ export class InMemoryCustomStyleRepository implements CustomStyleReader, CustomS
   }
 
   renameStyle(id: string, version: number, name: string): Promise<Result<CustomStyle, WriteError>> {
+    return Promise.resolve(this.update(id, version, { name }));
+  }
+
+  updateSettings(
+    id: string,
+    version: number,
+    settings: StyleSettings,
+  ): Promise<Result<CustomStyle, WriteError>> {
+    const { meetsAaa } = contrastReport(settings.colors);
+    return Promise.resolve(this.update(id, version, { ...settings, meetsAaa }));
+  }
+
+  private update(
+    id: string,
+    version: number,
+    changes: Partial<CustomStyle>,
+  ): Result<CustomStyle, WriteError> {
     const index = this.styles.findIndex((style) => style.id === id);
     const current = this.styles[index];
-    if (!current) return Promise.resolve(err("not_found"));
-    if (current.version !== version) return Promise.resolve(err("conflict"));
-    const renamed: CustomStyle = { ...current, name, version: version + 1 };
-    this.styles[index] = renamed;
-    return Promise.resolve(ok(renamed));
+    if (!current) return err("not_found");
+    if (current.version !== version) return err("conflict");
+    const updated: CustomStyle = { ...current, ...changes, version: version + 1 };
+    this.styles[index] = updated;
+    return ok(updated);
   }
 
   deleteStyle(id: string, version: number): Promise<Result<void, WriteError>> {

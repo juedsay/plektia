@@ -1,3 +1,4 @@
+import type { LinkShape, NameFont } from "@/domain/page";
 import type { Theme, ThemeFamily } from "@/domain/theme";
 
 // Cómo se llaman en el panel las variantes y sus familias (Página y Estilos).
@@ -24,4 +25,17 @@ export const THEME_NAMES: Readonly<Record<Theme, NameAndHint>> = {
   lomo: { name: "Lomo cosido", hint: "Un libro con cuadernillos cosidos." },
   manual: { name: "Manual", hint: "Separadores y pestañas de color." },
   sumario: { name: "Sumario", hint: "El índice de una revista." },
+};
+
+export const FONT_NAMES: Readonly<Record<NameFont, NameAndHint>> = {
+  bricolage: { name: "Bricolage", hint: "La de Plektia: moderna y con carácter." },
+  fraunces: { name: "Fraunces", hint: "Con serif, editorial." },
+  nunito: { name: "Nunito", hint: "Redondeada y amable." },
+  space_mono: { name: "Space Mono", hint: "Monoespaciada, técnica." },
+};
+
+export const SHAPE_NAMES: Readonly<Record<LinkShape, NameAndHint>> = {
+  rows: { name: "Filas", hint: "Separados por una línea, como hasta ahora." },
+  cards: { name: "Tarjetas", hint: "Cada link en su recuadro." },
+  pills: { name: "Pastillas", hint: "Cada link en una cápsula redondeada." },
 };

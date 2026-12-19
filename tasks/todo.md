@@ -608,19 +608,19 @@
     - borrar dos veces no da error;
     - las páginas afectadas se ven con su base al instante.
   - **Verificar:** `pnpm test`, `pnpm test:e2e`.
-- [ ] **Tarea 39f: El editor de tokens** · M · Deps: 39d
-  - Isla `StyleEditor`:
+- [x] **Tarea 39f: El editor de tokens** · M · Deps: 39d
+  - Formulario en `/admin/estilos/{id}` con `style-editor.ts` (sin isla de React: funciona sin JavaScript y reusa la barra y la vista previa de Página):
     - colores de Oscuro y Claro, con selector nativo y campo hex;
     - aviso de contraste junto a cada color y "Usar el más cercano que cumple";
     - tipografía, forma y redondeo.
-  - Vista previa con `?borrador&customStyle=…`, barra flotante, Descartar y atajos.
+  - Vista previa con `?customStyle=…&colorMode=…`, barra flotante, Descartar y atajos.
   - Guardar exige la versión leída y purga las páginas que lo usan (`meets_aaa` lo recalcula la base en cada escritura).
   - **Aceptación:**
     - cada cambio se ve antes de guardar;
     - un estilo con contraste bajo se guarda con aviso y queda marcado;
     - editarlo cambia las páginas que lo usan;
     - axe sin violaciones en el editor.
-  - **Verificar:** `pnpm test`, `pnpm test:e2e`, tamaño de la isla.
+  - **Verificar:** `pnpm test`, `pnpm test:e2e`, tamaño del script.
 - [ ] **Tarea 39g: Usarlo en una página** · M · Deps: 39c, 39f
   - Página → Estilo:
     - fila "Mis estilos" antes de las familias, con "Crear estilo";

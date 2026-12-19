@@ -132,6 +132,9 @@ const notice =
                   : `Lo usa ${style.pages.map((page) => `/${page.handle}`).join(", ")}`}
               </p>
               <div class="style-card-actions">
+                <a class="button" href={`/admin/estilos/${style.id}`}>
+                  Editar<span class="visually-hidden"> {style.name}</span>
+                </a>
                 <details class="style-card-panel" open={renameFailure?.values["id"] === style.id}>
                   <summary class="button is-quiet">
                     Renombrar<span class="visually-hidden"> {style.name}</span>

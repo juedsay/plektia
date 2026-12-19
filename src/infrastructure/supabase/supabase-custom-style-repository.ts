@@ -6,10 +6,10 @@ import type {
   CustomStyleWriter,
 } from "@/application/ports/custom-style-repository";
 import type { WriteError } from "@/application/ports/link-repository";
-import type { CustomStyleTokens } from "@/domain/custom-style";
+import type { CustomStyleTokens, StyleSettings } from "@/domain/custom-style";
 import { err, ok, type Result } from "@/domain/result";
 import { StyleTokensSchema } from "@/infrastructure/supabase/custom-style-tokens";
-import type { Database, Tables } from "@/infrastructure/supabase/database.types";
+import type { Database, Tables, TablesUpdate } from "@/infrastructure/supabase/database.types";
 import { unexpectedDatabaseError, writeFailure } from "@/infrastructure/supabase/write-errors";
 
 type StyleRow = Pick<
@@ -60,21 +60,16 @@ export class SupabaseCustomStyleRepository implements CustomStyleReader, CustomS
     return error ? writeFailure("custom-styles", error) : ok(toCustomStyle(data));
   }
 
-  async renameStyle(
+  renameStyle(id: string, version: number, name: string): Promise<Result<CustomStyle, WriteError>> {
+    return this.update(id, version, { name });
+  }
+
+  updateSettings(
     id: string,
     version: number,
-    name: string,
+    { colors, nameFont, linkShape, radius }: StyleSettings,
   ): Promise<Result<CustomStyle, WriteError>> {
-    const { data, error } = await this.client
-      .from("custom_styles")
-      .update({ name })
-      .eq("id", id)
-      .eq("owner_id", this.ownerId)
-      .eq("version", version)
-      .select(STYLE_COLUMNS);
-    if (error) return writeFailure("custom-styles", error);
-    const [row] = data;
-    return row ? ok(toCustomStyle(row)) : err(await this.missing(id));
+    return this.update(id, version, { tokens: { colors, nameFont, linkShape, radius } });
   }
 
   async deleteStyle(id: string, version: number): Promise<Result<void, WriteError>> {
@@ -87,6 +82,23 @@ export class SupabaseCustomStyleRepository implements CustomStyleReader, CustomS
       .select("id");
     if (error) return writeFailure("custom-styles", error);
     return data.length > 0 ? ok(undefined) : err(await this.missing(id));
+  }
+
+  private async update(
+    id: string,
+    version: number,
+    changes: Pick<TablesUpdate<"custom_styles">, "name" | "tokens">,
+  ): Promise<Result<CustomStyle, WriteError>> {
+    const { data, error } = await this.client
+      .from("custom_styles")
+      .update(changes)
+      .eq("id", id)
+      .eq("owner_id", this.ownerId)
+      .eq("version", version)
+      .select(STYLE_COLUMNS);
+    if (error) return writeFailure("custom-styles", error);
+    const [row] = data;
+    return row ? ok(toCustomStyle(row)) : err(await this.missing(id));
   }
 
   /** Si no cambió ninguna fila: existe → conflicto de versión; si no, no existe. */

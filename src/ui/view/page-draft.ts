@@ -3,7 +3,11 @@
 // sobre la página recién leída, con las mismas reglas que al guardar. Nada se
 // escribe: lo que no pasa la validación se muestra como está guardado.
 import type { PublicPage } from "@/application/ports/public-page-reader";
-import { parsePageSettings, type PageSettings } from "@/domain/page";
+import { parseStyleSettings, type StyleSettings } from "@/domain/custom-style";
+import { COLOR_MODES, parsePageSettings, type PageSettings } from "@/domain/page";
+import { STYLE_COLOR_NAMES, STYLE_MODES } from "@/domain/style-colors";
+import { isAvailableTheme, type Theme } from "@/domain/theme";
+import { colorField, settingsFromFields, STYLE_DRAFT_PARAM } from "@/ui/view/style-draft";
 
 /** Marca de la URL: con ella, la vista previa usa los campos de abajo. */
 export const DRAFT_PARAM = "borrador";
@@ -69,4 +73,61 @@ export function withDraft(page: PublicPage, search: URLSearchParams): PublicPage
     parsed = parse(draft);
   }
   return parsed.ok ? { ...page, ...parsed.value } : page;
+}
+
+/**
+ * La página con un estilo propio sin guardar (el editor de estilos), aunque la
+ * página use otro. Con las mismas reglas que al guardar: si el estilo no es
+ * válido, la página queda como está.
+ */
+export function withStyleDraft(page: PublicPage, search: URLSearchParams): PublicPage {
+  const draft = search.get(STYLE_DRAFT_PARAM);
+  if (draft === null) return page;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(draft);
+  } catch {
+    return page;
+  }
+  if (typeof raw !== "object" || raw === null || !("base" in raw)) return page;
+  const { base } = raw;
+  if (typeof base !== "string" || !isAvailableTheme(base)) return page;
+  const settings = parseStyleSettings(base, raw);
+  if (!settings.ok) return page;
+  const colorMode = COLOR_MODES.find((mode) => mode === search.get("colorMode"));
+  return {
+    ...page,
+    colorMode: colorMode ?? page.colorMode,
+    customStyle: { base, ...settings.value },
+  };
+}
+
+/**
+ * Los ajustes que mandó el editor de estilos cuando no se pudieron guardar: lo
+ * válido queda como se envió y solo lo que tiene un error vuelve a lo guardado.
+ */
+export function sentStyleSettings(
+  base: Theme,
+  saved: StyleSettings,
+  sent: Readonly<Record<string, string>>,
+): StyleSettings {
+  const parsed = parseStyleSettings(base, settingsFromFields(sent));
+  if (parsed.ok) return parsed.value;
+  const savedFields: Record<string, string> = {
+    nameFont: saved.nameFont,
+    linkShape: saved.linkShape,
+    radius: String(saved.radius),
+  };
+  for (const mode of STYLE_MODES) {
+    for (const color of STYLE_COLOR_NAMES) {
+      savedFields[colorField(mode, color)] = saved.colors[mode][color];
+    }
+  }
+  const repaired = { ...sent };
+  for (const field of Object.keys(parsed.error.fields)) {
+    const value = savedFields[field];
+    if (value !== undefined) repaired[field] = value;
+  }
+  const again = parseStyleSettings(base, settingsFromFields(repaired));
+  return again.ok ? again.value : saved;
 }

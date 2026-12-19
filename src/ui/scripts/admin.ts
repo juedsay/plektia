@@ -18,13 +18,25 @@ if (themeOptions) {
 }
 
 // Avisa los cambios sin guardar y deja descartarlos.
-if (themeOptions) {
+const styleEditor = document.querySelector<HTMLFormElement>("form[data-style-editor]");
+const savedForm = themeOptions ?? styleEditor;
+if (savedForm) {
   void import("@/ui/scripts/unsaved-changes").then(({ connectUnsavedChanges }) => {
-    connectUnsavedChanges(themeOptions);
+    connectUnsavedChanges(savedForm);
   });
 }
 
-// En el celular, la vista previa de la pantalla Página es una hoja.
+// Colores, contraste y vista previa de un estilo propio (/admin/estilos/{id}).
+if (styleEditor) {
+  void import("@/ui/scripts/style-editor").then(({ connectStyleEditor }) => {
+    connectStyleEditor(
+      styleEditor,
+      document.querySelector<HTMLIFrameElement>("iframe[data-preview-frame]"),
+    );
+  });
+}
+
+// En el celular, la vista previa de Página y del editor de estilos es una hoja.
 const sheetWorkspace = document.querySelector<HTMLElement>(
   "[data-workspace]:has([data-preview-sheet])",
 );

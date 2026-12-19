@@ -1,0 +1,155 @@
+// Editor de un estilo propio (/admin/estilos/{id}). Sin JavaScript es un
+// formulario con los colores en texto y los avisos de contraste de lo guardado.
+// Con JavaScript:
+// - cada color suma la paleta del navegador, unida a su campo de texto;
+// - el aviso de contraste se actualiza mientras se elige, y "Usar…" pone el tono
+//   más cercano que cumple;
+// - la vista previa muestra el modo (oscuro o claro) que se está editando.
+import {
+  contrastReport,
+  readHex,
+  STYLE_COLOR_NAMES,
+  STYLE_MODES,
+  type StyleColorName,
+  type StyleMode,
+} from "@/domain/style-colors";
+import { connectDraftPreview } from "@/ui/scripts/draft-preview";
+import { contrastSummary, issueText } from "@/ui/view/contrast-text";
+import { colorField, settingsFromFields, stylePreviewUrl } from "@/ui/view/style-draft";
+
+interface ColorControl {
+  readonly text: HTMLInputElement;
+  readonly picker: HTMLInputElement;
+  readonly warning: HTMLElement;
+  readonly warningText: HTMLElement;
+  readonly fix: HTMLButtonElement;
+  /** El último color bien escrito: mientras se escribe otro, el contraste usa este. */
+  valid: string;
+}
+
+function controlOf(form: HTMLFormElement, mode: StyleMode, color: StyleColorName): ColorControl {
+  const root = form.querySelector(`[data-style-color="${mode}.${color}"]`);
+  const text = root?.querySelector<HTMLInputElement>(`[name="${colorField(mode, color)}"]`);
+  const picker = root?.querySelector<HTMLInputElement>("[data-color-picker]");
+  const warning = root?.querySelector<HTMLElement>("[data-contrast]");
+  const warningText = warning?.querySelector<HTMLElement>("[data-contrast-text]");
+  const fix = warning?.querySelector<HTMLButtonElement>("[data-contrast-fix]");
+  if (!text || !picker || !warning || !warningText || !fix) {
+    throw new Error(`editor de estilos: falta el color ${mode}.${color}`);
+  }
+  return { text, picker, warning, warningText, fix, valid: picker.defaultValue };
+}
+
+interface Options {
+  /** Carga la URL en el marco (en los tests, se registra). */
+  readonly load?: (frame: HTMLIFrameElement, url: string) => void;
+}
+
+export function connectStyleEditor(
+  form: HTMLFormElement,
+  frame: HTMLIFrameElement | null,
+  options: Options = {},
+): void {
+  const controlsOf = (mode: StyleMode) => ({
+    bg: controlOf(form, mode, "bg"),
+    surface: controlOf(form, mode, "surface"),
+    fg: controlOf(form, mode, "fg"),
+    accent: controlOf(form, mode, "accent"),
+    live: controlOf(form, mode, "live"),
+  });
+  const controls = { dark: controlsOf("dark"), light: controlsOf("light") };
+  const all = STYLE_MODES.flatMap((mode) => STYLE_COLOR_NAMES.map((name) => controls[mode][name]));
+
+  const summary = form.querySelector<HTMLElement>("[data-contrast-summary]");
+  const radius = form.querySelector<HTMLInputElement>('[name="radius"]');
+  const radiusValue = form.querySelector<HTMLElement>("[data-radius-value]");
+  const tabs = new Map(
+    STYLE_MODES.map((mode) => [
+      mode,
+      form.querySelector<HTMLButtonElement>(`[data-mode-tab="${mode}"]`),
+    ]),
+  );
+  const editedMode = (): StyleMode =>
+    tabs.get("light")?.getAttribute("aria-selected") === "true" ? "light" : "dark";
+
+  const update = () => {
+    for (const control of all) {
+      const color = readHex(control.text.value);
+      if (color === null) continue;
+      control.valid = color;
+      control.picker.value = color;
+    }
+    const colorsOf = (mode: StyleMode) => ({
+      bg: controls[mode].bg.valid,
+      surface: controls[mode].surface.valid,
+      fg: controls[mode].fg.valid,
+      accent: controls[mode].accent.valid,
+      live: controls[mode].live.valid,
+    });
+    const report = contrastReport({ dark: colorsOf("dark"), light: colorsOf("light") });
+    for (const mode of STYLE_MODES) {
+      const issues = report.issues.filter((issue) => issue.mode === mode);
+      for (const name of STYLE_COLOR_NAMES) {
+        const { warning, warningText, fix } = controls[mode][name];
+        const issue = issues.find((candidate) => candidate.color === name);
+        warning.hidden = !issue;
+        warningText.textContent = issue ? issueText(issue) : "";
+        fix.hidden = !issue?.suggestion;
+        fix.value = issue?.suggestion ?? "";
+      }
+      const mark = tabs.get(mode)?.querySelector<HTMLElement>("[data-mode-issues]");
+      if (mark) mark.hidden = issues.length === 0;
+    }
+    const text = contrastSummary(report);
+    // Solo si cambió: es una región viva y se anuncia.
+    if (summary && summary.textContent !== text) summary.textContent = text;
+    if (radius && radiusValue) radiusValue.textContent = `${radius.value} px`;
+  };
+
+  const changeColor = (control: ColorControl, color: string) => {
+    control.text.value = color;
+    control.text.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  for (const control of all) {
+    control.picker.hidden = false;
+    control.picker.addEventListener("input", () => {
+      changeColor(control, control.picker.value);
+    });
+    control.fix.addEventListener("click", () => {
+      changeColor(control, control.fix.value);
+      // El botón se oculta al quedar bien: el foco pasa al color que cambió.
+      control.text.focus();
+    });
+  }
+  form.addEventListener("input", update);
+  // `reset` corre antes de que el formulario vuelva a sus valores.
+  form.addEventListener("reset", () => {
+    setTimeout(update, 0);
+  });
+  update();
+
+  // Si el guardado falló por un color del modo claro, se abre esa pestaña.
+  const firstError = form.querySelector('[data-style-color] [aria-invalid="true"]');
+  if (firstError?.getAttribute("name")?.startsWith("colors.light.")) tabs.get("light")?.click();
+
+  if (!frame) return;
+  const base = form.dataset["base"] ?? "";
+  const refresh = connectDraftPreview(form, frame, {
+    ...options,
+    urlOf: () => {
+      if (all.some((control) => readHex(control.text.value) === null)) return null;
+      const fields = Object.fromEntries(
+        [...new FormData(form)].filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      );
+      return stylePreviewUrl(base, settingsFromFields(fields), editedMode());
+    },
+  });
+  // Las pestañas las maneja live-preview.ts: acá solo se sigue al modo elegido.
+  const modeChange = new MutationObserver(refresh);
+  const darkTab = tabs.get("dark");
+  if (darkTab) {
+    modeChange.observe(darkTab, { attributes: true, attributeFilter: ["aria-selected"] });
+  }
+}
