@@ -394,8 +394,13 @@
   white-space: nowrap;
 }
 
-/* Con siete destinos (un owner), la letra baja para que entren en 320 px. */
+/* Con siete destinos (un owner), en columnas iguales no entran en 320 px: cada
+   una toma el ancho de su nombre, con un mínimo para tocarla. */
 @media (max-width: 59.99rem) {
+  .admin-nav ul:has(> :nth-child(7)) {
+    grid-auto-columns: minmax(2.5rem, auto);
+  }
+
   .admin-nav ul:has(> :nth-child(7)) a {
     font-size: 0.6875rem;
   }

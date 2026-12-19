@@ -60,6 +60,8 @@ test("crear un estilo desde Punto: queda en la lista con los colores de su base"
   await expect(card).toContainText("Ninguna página lo usa");
   await expect(card).not.toContainText("Contraste bajo");
   await expect(card.locator(".theme-sample")).toHaveCSS("background-color", "rgb(31, 24, 19)");
+  // La hoja de la base también está: aporta el detalle propio de la miniatura.
+  await expect(page.locator('link[rel="stylesheet"][href*="punto"]')).toHaveCount(1);
   expect(blocked).toEqual([]);
   expect(await violations(page)).toEqual([]);
 });

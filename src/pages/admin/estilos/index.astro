@@ -9,6 +9,7 @@ import { loadWorkspace } from "@/ui/admin/workspace";
 import Alert from "@/ui/components/Alert.astro";
 import ThemeSample from "@/ui/components/admin/ThemeSample.astro";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
+import { THEME_STYLESHEETS } from "@/ui/styles/themes";
 import { uncachedStyleHash } from "@/ui/styles/themes/inline";
 import { initialOf } from "@/ui/view/public-link";
 import { THEME_NAMES } from "@/ui/view/theme-names";
@@ -30,6 +31,10 @@ for (const style of styles) {
   Astro.csp?.insertStyleHash(uncachedStyleHash(customStyleCss(style.id, style)));
 }
 
+const baseStylesheets = [...new Set(styles.map((style) => style.base))].flatMap(
+  (base) => THEME_STYLESHEETS[base] ?? [],
+);
+
 const atLimit = styles.length >= CUSTOM_STYLE_LIMIT;
 const notice =
   switched?.data && !switched.data.ok
@@ -49,6 +54,10 @@ const notice =
   notice={notice}
 >
   <Fragment slot="head">
+    {/* La hoja de cada base en uso (el detalle propio de su miniatura) y después sus tokens. */}
+    {baseStylesheets.map((href) => (
+      <link rel="stylesheet" href={href} />
+    ))}
     {styles.map((style) => (
       <style is:inline set:html={customStyleCss(style.id, style)} />
     ))}
