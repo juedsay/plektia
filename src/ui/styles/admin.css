@@ -2603,3 +2603,42 @@
   color: var(--color-fg-muted);
   font-size: var(--text-sm);
 }
+
+.style-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Abierto, el panel ocupa todo el ancho de la tarjeta. */
+.style-card-panel[open] {
+  flex-basis: 100%;
+}
+
+.style-card-panel summary {
+  display: inline-flex;
+  list-style: none;
+  cursor: pointer;
+}
+
+.style-card-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.style-card-panel form {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.style-card-panel p,
+.style-card-panel ul {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+
+.style-card-panel ul {
+  padding-left: var(--space-5);
+}

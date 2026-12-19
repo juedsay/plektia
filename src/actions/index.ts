@@ -30,6 +30,9 @@ import { selectPage } from "@/application/pages/select-page";
 import { removePageAvatar, setPageAvatar } from "@/application/pages/set-page-avatar";
 import { updatePageSettings } from "@/application/pages/update-page-settings";
 import { createStyle } from "@/application/styles/create-style";
+import { deleteStyle } from "@/application/styles/delete-style";
+import { duplicateStyle } from "@/application/styles/duplicate-style";
+import { renameStyle } from "@/application/styles/rename-style";
 import { formFields, toFormResult } from "@/actions/form-result";
 import { ok } from "@/domain/result";
 import {
@@ -65,6 +68,11 @@ async function repositoriesOf(context: ActionAPIContext) {
     });
   }
   return repositories;
+}
+
+/** En un formulario la versión viaja como texto; si no es un número, la validación la rechaza. */
+function withVersion(values: Readonly<Record<string, string>>) {
+  return { ...values, version: Number(values["version"]) };
 }
 
 const PageTarget = z.object({ pageId: z.uuid() });
@@ -434,6 +442,35 @@ export const server = {
         const { styles } = await repositoriesOf(context);
         const values = formFields(form);
         return toFormResult(await createStyle({ styles })(values), values);
+      },
+    }),
+    /** `{ id, sourceId }`: una copia de un estilo propio (`id` es el de la copia). */
+    duplicate: defineAction({
+      accept: "form",
+      handler: async (form, context) => {
+        const { styles } = await repositoriesOf(context);
+        return toFormResult(await duplicateStyle({ styles })(formFields(form)));
+      },
+    }),
+    /** `{ id, version, name }` */
+    rename: defineAction({
+      accept: "form",
+      handler: async (form, context) => {
+        const { styles } = await repositoriesOf(context);
+        const values = formFields(form);
+        return toFormResult(await renameStyle({ styles })(withVersion(values)), values);
+      },
+    }),
+    /** `{ id, version }`: las páginas que lo usan vuelven a su variante. */
+    delete: defineAction({
+      accept: "form",
+      handler: async (form, context) => {
+        const { styles } = await repositoriesOf(context);
+        const values = formFields(form);
+        return toFormResult(
+          await deleteStyle({ styles, cache: pageCache() })(withVersion(values)),
+          values,
+        );
       },
     }),
   },

@@ -602,7 +602,7 @@
     - un doble clic no crea dos;
     - el estilo 21 se rechaza con un mensaje claro.
   - **Verificar:** `pnpm test`, `pnpm test:integration`, E2E nuevo `custom-styles.spec.ts`.
-- [ ] **Tarea 39e: Duplicar, renombrar y borrar** · S · Deps: 39d
+- [x] **Tarea 39e: Duplicar, renombrar y borrar** · S · Deps: 39d
   - Borrar uno en uso pide confirmación y lista sus páginas. Esas páginas vuelven a la base y se purgan.
   - **Aceptación:**
     - borrar dos veces no da error;

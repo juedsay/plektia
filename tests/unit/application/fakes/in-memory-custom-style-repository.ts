@@ -35,4 +35,22 @@ export class InMemoryCustomStyleRepository implements CustomStyleReader, CustomS
     this.styles.push(created);
     return Promise.resolve(ok(created));
   }
+
+  renameStyle(id: string, version: number, name: string): Promise<Result<CustomStyle, WriteError>> {
+    const index = this.styles.findIndex((style) => style.id === id);
+    const current = this.styles[index];
+    if (!current) return Promise.resolve(err("not_found"));
+    if (current.version !== version) return Promise.resolve(err("conflict"));
+    const renamed: CustomStyle = { ...current, name, version: version + 1 };
+    this.styles[index] = renamed;
+    return Promise.resolve(ok(renamed));
+  }
+
+  deleteStyle(id: string, version: number): Promise<Result<void, WriteError>> {
+    const current = this.styles.find((style) => style.id === id);
+    if (!current) return Promise.resolve(err("not_found"));
+    if (current.version !== version) return Promise.resolve(err("conflict"));
+    this.styles = this.styles.filter((style) => style.id !== id);
+    return Promise.resolve(ok(undefined));
+  }
 }

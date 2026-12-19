@@ -7,7 +7,7 @@ import type {
 } from "@/application/ports/custom-style-repository";
 import type { WriteError } from "@/application/ports/link-repository";
 import type { CustomStyleTokens } from "@/domain/custom-style";
-import { ok, type Result } from "@/domain/result";
+import { err, ok, type Result } from "@/domain/result";
 import { StyleTokensSchema } from "@/infrastructure/supabase/custom-style-tokens";
 import type { Database, Tables } from "@/infrastructure/supabase/database.types";
 import { unexpectedDatabaseError, writeFailure } from "@/infrastructure/supabase/write-errors";
@@ -58,6 +58,47 @@ export class SupabaseCustomStyleRepository implements CustomStyleReader, CustomS
       .select(STYLE_COLUMNS)
       .single();
     return error ? writeFailure("custom-styles", error) : ok(toCustomStyle(data));
+  }
+
+  async renameStyle(
+    id: string,
+    version: number,
+    name: string,
+  ): Promise<Result<CustomStyle, WriteError>> {
+    const { data, error } = await this.client
+      .from("custom_styles")
+      .update({ name })
+      .eq("id", id)
+      .eq("owner_id", this.ownerId)
+      .eq("version", version)
+      .select(STYLE_COLUMNS);
+    if (error) return writeFailure("custom-styles", error);
+    const [row] = data;
+    return row ? ok(toCustomStyle(row)) : err(await this.missing(id));
+  }
+
+  async deleteStyle(id: string, version: number): Promise<Result<void, WriteError>> {
+    const { data, error } = await this.client
+      .from("custom_styles")
+      .delete()
+      .eq("id", id)
+      .eq("owner_id", this.ownerId)
+      .eq("version", version)
+      .select("id");
+    if (error) return writeFailure("custom-styles", error);
+    return data.length > 0 ? ok(undefined) : err(await this.missing(id));
+  }
+
+  /** Si no cambió ninguna fila: existe → conflicto de versión; si no, no existe. */
+  private async missing(id: string): Promise<WriteError> {
+    const { data, error } = await this.client
+      .from("custom_styles")
+      .select("id")
+      .eq("id", id)
+      .eq("owner_id", this.ownerId)
+      .maybeSingle();
+    if (error) throw unexpectedDatabaseError("custom-styles", error);
+    return data ? "conflict" : "not_found";
   }
 }
 

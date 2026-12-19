@@ -4,7 +4,7 @@
 import { actions } from "astro:actions";
 
 import { listStyles } from "@/application/styles/list-styles";
-import { CUSTOM_STYLE_LIMIT, customStyleCss } from "@/domain/custom-style";
+import { CUSTOM_STYLE_LIMIT, customStyleCss, NAME_MAX_LENGTH } from "@/domain/custom-style";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import Alert from "@/ui/components/Alert.astro";
 import ThemeSample from "@/ui/components/admin/ThemeSample.astro";
@@ -16,6 +16,12 @@ import { THEME_NAMES } from "@/ui/view/theme-names";
 
 const switched = Astro.getActionResult(actions.pages.select);
 if (switched?.data?.ok) return Astro.redirect("/admin/estilos", 303);
+const duplicated = Astro.getActionResult(actions.styles.duplicate);
+if (duplicated?.data?.ok) return Astro.redirect("/admin/estilos?duplicado", 303);
+const renamed = Astro.getActionResult(actions.styles.rename);
+if (renamed?.data?.ok) return Astro.redirect("/admin/estilos?renombrado", 303);
+const deleted = Astro.getActionResult(actions.styles.delete);
+if (deleted?.data?.ok) return Astro.redirect("/admin/estilos?borrado", 303);
 
 const { repositories, pages, currentPage, account, panelMode } = await loadWorkspace(Astro);
 let styles: Awaited<ReturnType<ReturnType<typeof listStyles>>> = [];
@@ -34,6 +40,22 @@ for (const style of styles) {
 const baseStylesheets = [...new Set(styles.map((style) => style.base))].flatMap(
   (base) => THEME_STYLESHEETS[base] ?? [],
 );
+
+// Si renombrar falló, ese formulario queda abierto con lo escrito y su error.
+const renameFailure = renamed?.data && !renamed.data.ok ? renamed.data : null;
+const failedAction = [duplicated, renamed, deleted].find((result) => result !== undefined);
+const errorMessage =
+  failedAction?.data && !failedAction.data.ok
+    ? failedAction.data.message
+    : failedAction?.error
+      ? "No se pudo completar. Probá de nuevo en un minuto."
+      : null;
+const success = [
+  ["creado", "Estilo creado, con los valores de su base."],
+  ["duplicado", "Estilo duplicado."],
+  ["renombrado", "Nombre guardado."],
+  ["borrado", "Estilo borrado."],
+].find(([param]) => param && Astro.url.searchParams.has(param))?.[1];
 
 const atLimit = styles.length >= CUSTOM_STYLE_LIMIT;
 const notice =
@@ -69,9 +91,8 @@ const notice =
     </p>
   </header>
 
-  {Astro.url.searchParams.has("creado") && (
-    <Alert variant="success" message="Estilo creado, con los valores de su base." />
-  )}
+  {success && !failedAction && <Alert variant="success" message={success} />}
+  {errorMessage && <Alert variant="error" message={errorMessage} />}
 
   {failed ? (
     <Alert variant="error" message="No pudimos leer tus estilos. Probá de nuevo en un rato." />
@@ -110,6 +131,85 @@ const notice =
                   ? "Ninguna página lo usa"
                   : `Lo usa ${style.pages.map((page) => `/${page.handle}`).join(", ")}`}
               </p>
+              <div class="style-card-actions">
+                <details class="style-card-panel" open={renameFailure?.values["id"] === style.id}>
+                  <summary class="button is-quiet">
+                    Renombrar<span class="visually-hidden"> {style.name}</span>
+                  </summary>
+                  <form method="post" action={actions.styles.rename} novalidate>
+                    <input type="hidden" name="id" value={style.id} />
+                    <input type="hidden" name="version" value={style.version} />
+                    <div class="field">
+                      <label for={`name-${style.id}`}>Nombre nuevo</label>
+                      <input
+                        id={`name-${style.id}`}
+                        name="name"
+                        required
+                        maxlength={NAME_MAX_LENGTH}
+                        autocomplete="off"
+                        value={
+                          renameFailure?.values["id"] === style.id
+                            ? renameFailure.values["name"]
+                            : style.name
+                        }
+                        aria-invalid={
+                          renameFailure?.values["id"] === style.id && renameFailure.fields["name"]
+                            ? "true"
+                            : undefined
+                        }
+                        aria-describedby={
+                          renameFailure?.values["id"] === style.id && renameFailure.fields["name"]
+                            ? `name-error-${style.id}`
+                            : undefined
+                        }
+                      />
+                      {renameFailure?.values["id"] === style.id && renameFailure.fields["name"] && (
+                        <p class="field-error" id={`name-error-${style.id}`}>
+                          {renameFailure.fields["name"]}
+                        </p>
+                      )}
+                    </div>
+                    <button type="submit" class="button">
+                      Guardar nombre
+                    </button>
+                  </form>
+                </details>
+                {!atLimit && (
+                  <form method="post" action={actions.styles.duplicate}>
+                    {/* El id de la copia: un doble clic no crea dos. */}
+                    <input type="hidden" name="id" value={crypto.randomUUID()} />
+                    <input type="hidden" name="sourceId" value={style.id} />
+                    <button type="submit" class="button is-quiet">
+                      Duplicar<span class="visually-hidden"> {style.name}</span>
+                    </button>
+                  </form>
+                )}
+                <details class="style-card-panel">
+                  <summary class="button is-quiet">
+                    Borrar<span class="visually-hidden"> {style.name}</span>
+                  </summary>
+                  <form method="post" action={actions.styles.delete}>
+                    <input type="hidden" name="id" value={style.id} />
+                    <input type="hidden" name="version" value={style.version} />
+                    {style.pages.length > 0 && (
+                      <>
+                        <p>Estas páginas vuelven al estilo de Plektia que tenían:</p>
+                        <ul>
+                          {style.pages.map((page) => (
+                            <li>
+                              {page.displayName} (/{page.handle})
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    <p>No se puede deshacer.</p>
+                    <button type="submit" class="button">
+                      Sí, borrar<span class="visually-hidden"> {style.name}</span>
+                    </button>
+                  </form>
+                </details>
+              </div>
             </li>
           ))}
         </ul>
