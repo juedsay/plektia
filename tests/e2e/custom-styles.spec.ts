@@ -54,6 +54,7 @@ test("crear un estilo desde Punto: queda en la lista con los colores de su base"
   await expect(page.getByText("Todavía no creaste ningún estilo.")).toBeVisible();
 
   await page.getByRole("link", { name: "Crear estilo" }).click();
+  await expect(page.getByText("Podés tener hasta 20.")).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await page.getByLabel("Nombre", { exact: true }).fill("Mi lana");
   await page.getByRole("radio", { name: /^Punto/ }).check();
