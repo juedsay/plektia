@@ -1,0 +1,346 @@
+---
+// El editor de un estilo propio (SPEC-custom-styles): colores de los dos modos,
+// tipografía, forma y redondeo, con la vista previa al lado. El nombre y la base
+// no se cambian acá.
+import { actions } from "astro:actions";
+import { Font } from "astro:assets";
+
+import { listStyles } from "@/application/styles/list-styles";
+import { contrastReport, MAX_RADIUS, parseStyleSettings } from "@/domain/custom-style";
+import { STYLE_COLOR_NAMES, STYLE_MODES, type StyleColorName } from "@/domain/style-colors";
+import { THEME_RULES } from "@/domain/theme";
+import { loadWorkspace } from "@/ui/admin/workspace";
+import Alert from "@/ui/components/Alert.astro";
+import AdminLayout from "@/ui/layouts/AdminLayout.astro";
+import { contrastSummary, issueText } from "@/ui/view/contrast-text";
+import { colorField, settingsFromFields, stylePreviewUrl } from "@/ui/view/style-draft";
+import { FONT_NAMES, SHAPE_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
+
+const switched = Astro.getActionResult(actions.pages.select);
+if (switched?.data?.ok) return Astro.redirect(Astro.url.pathname, 303);
+const saved = Astro.getActionResult(actions.styles.update);
+if (saved?.data?.ok) return Astro.redirect(`${Astro.url.pathname}?guardado`, 303);
+
+const { repositories, pages, currentPage, account, panelMode } = await loadWorkspace(Astro);
+const styles = await listStyles({ styles: repositories.styles })();
+const style = styles.find((candidate) => candidate.id === Astro.params.id);
+if (!style) Astro.response.status = 404;
+
+const failure = saved?.data && !saved.data.ok ? saved.data : null;
+const fields = failure?.fields ?? {};
+// Si falló, se muestra lo que se envió; si no, lo guardado.
+const sent = failure?.values ?? {};
+const changedElsewhere =
+  failure !== null && style !== undefined && Number(sent["version"]) !== style.version;
+const message = changedElsewhere
+  ? "Este estilo cambió en otra pestaña o dispositivo. Lo que elegiste sigue acá: si guardás, reemplaza a lo otro."
+  : failure
+    ? failure.message
+    : saved?.error
+      ? "No pudimos guardar el estilo. Probá de nuevo."
+      : null;
+const justSaved = Astro.url.searchParams.has("guardado") && !saved;
+
+// Los avisos y la vista previa salen de lo enviado si es válido; si no, de lo guardado.
+const sentSettings =
+  style && failure ? parseStyleSettings(style.base, settingsFromFields(sent)) : null;
+const shown = sentSettings?.ok ? sentSettings.value : style;
+const report = shown ? contrastReport(shown.colors) : { meetsAaa: true, issues: [] };
+
+const MODE_NAMES = { dark: "Oscuro", light: "Claro" } as const;
+const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string }>> = {
+  bg: { name: "Fondo", hint: "Detrás de toda la página." },
+  surface: { name: "Superficie", hint: "El fondo de las tarjetas y las pastillas." },
+  fg: { name: "Texto", hint: "Los nombres, la bio y las líneas." },
+  accent: { name: "Acento", hint: "Los detalles propios del estilo y los títulos de sección." },
+  live: { name: "En vivo", hint: "El aviso de que estás transmitiendo." },
+};
+---
+
+<AdminLayout
+  title={style ? `Editar ${style.name}` : "Estilo"}
+  section="styles"
+  pages={pages}
+  currentPage={currentPage}
+  account={account}
+  panelMode={panelMode}
+  wide
+>
+  <Fragment slot="head">
+    {/* Las tipografías a elegir, para que cada opción se muestre con su letra. */}
+    <Font cssVariable="--font-fraunces" />
+    <Font cssVariable="--font-nunito" />
+    <Font cssVariable="--font-space-mono" />
+  </Fragment>
+  <header class="admin-heading">
+    <p class="style-editor-back">
+      <a href="/admin/estilos">← Mis estilos</a>
+    </p>
+    <h1>{style ? style.name : "No encontramos ese estilo"}</h1>
+    <p class="admin-bio">
+      {!style
+        ? "Puede que lo hayas borrado."
+        : `Base: ${THEME_NAMES[style.base].name}. ${
+            style.pages.length === 0
+              ? "Ninguna página lo usa."
+              : `Al guardar cambia en ${style.pages.map((page) => `/${page.handle}`).join(", ")}.`
+          }`}
+    </p>
+  </header>
+
+  {style && shown && (
+    <div class="workspace" data-workspace>
+      <div class="workspace-editor" id="panel-ajustes">
+        <nav class="section-shortcuts" aria-label="Partes de la pantalla" data-section-shortcuts>
+          <a href="#colores">Colores</a>
+          <a href="#letra">Letra</a>
+          <a href="#forma">Forma</a>
+          <a href="#redondeo">Redondeo</a>
+        </nav>
+        <form
+          class="admin-form"
+          method="post"
+          action={actions.styles.update}
+          novalidate
+          data-style-editor
+          data-base={style.base}
+          data-save-failed={message ? "" : undefined}
+        >
+          <input type="hidden" name="id" value={style.id} />
+          <input type="hidden" name="version" value={style.version} />
+          {justSaved && (
+            <div class="undo-toast save-toast" role="status">
+              <p class="undo-toast-message">
+                <span aria-hidden="true">✓ </span>Guardado
+              </p>
+            </div>
+          )}
+          {message && <Alert variant="error" message={message} />}
+
+          <section class="style-colors" id="colores" aria-labelledby="colores-titulo">
+            <h2 class="style-colors-title" id="colores-titulo">
+              Colores
+            </h2>
+            <p class="field-hint">
+              Cada visitante ve los de su modo. Escribilos como <code>#1f1813</code>.
+            </p>
+            <p class="field-hint" role="status" data-contrast-summary>
+              {contrastSummary(report)}
+            </p>
+            <div
+              class="workspace-tabs style-mode-tabs"
+              role="tablist"
+              aria-label="Modo a editar"
+              hidden
+            >
+              {STYLE_MODES.map((mode) => (
+                <button
+                  type="button"
+                  role="tab"
+                  id={`tab-${mode}`}
+                  aria-controls={`panel-${mode}`}
+                  aria-selected={mode === "dark" ? "true" : "false"}
+                  tabindex={mode === "dark" ? undefined : "-1"}
+                  data-mode-tab={mode}
+                >
+                  {MODE_NAMES[mode]}
+                  <span
+                    data-mode-issues
+                    hidden={!report.issues.some((issue) => issue.mode === mode)}
+                  >
+                    <span aria-hidden="true">⚠</span>
+                    <span class="visually-hidden">, con contraste bajo</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {STYLE_MODES.map((mode) => (
+              <div
+                class="style-mode-panel"
+                id={`panel-${mode}`}
+                role="tabpanel"
+                aria-labelledby={`tab-${mode}`}
+              >
+                <h3 class="style-mode-title">Modo {MODE_NAMES[mode].toLowerCase()}</h3>
+                {STYLE_COLOR_NAMES.map((color) => {
+                  const name = colorField(mode, color);
+                  const error = fields[name];
+                  const issue = report.issues.find(
+                    (candidate) => candidate.mode === mode && candidate.color === color,
+                  );
+                  const id = `color-${mode}-${color}`;
+                  return (
+                    <div class="field style-color" data-style-color={`${mode}.${color}`}>
+                      <label for={id}>{COLOR_LABELS[color].name}</label>
+                      <div class="style-color-inputs">
+                        <input
+                          type="color"
+                          value={shown.colors[mode][color]}
+                          aria-label={`${COLOR_LABELS[color].name}: elegir en la paleta`}
+                          data-color-picker
+                          hidden
+                        />
+                        <input
+                          id={id}
+                          name={name}
+                          value={sent[name] ?? shown.colors[mode][color]}
+                          maxlength="7"
+                          autocomplete="off"
+                          autocapitalize="none"
+                          spellcheck="false"
+                          aria-invalid={error ? "true" : undefined}
+                          aria-describedby={`${error ? `${id}-error ` : ""}${id}-hint ${id}-contrast`}
+                        />
+                      </div>
+                      {error && (
+                        <p class="field-error" id={`${id}-error`}>
+                          {error}
+                        </p>
+                      )}
+                      <p class="field-hint" id={`${id}-hint`}>
+                        {COLOR_LABELS[color].hint}
+                      </p>
+                      <div class="style-color-contrast" data-contrast hidden={!issue}>
+                        <p class="field-error" id={`${id}-contrast`} data-contrast-text>
+                          {issue && issueText(issue)}
+                        </p>
+                        <button type="button" class="button is-quiet" data-contrast-fix hidden>
+                          Usar el más cercano que cumple
+                          <span class="visually-hidden">: {COLOR_LABELS[color].name}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </section>
+
+          <fieldset class="field choice-group" aria-describedby="name-font-hint" id="letra">
+            <legend>Tipografía de los nombres</legend>
+            <p class="field-hint" id="name-font-hint">
+              Las que van con {THEME_NAMES[style.base].name}.
+            </p>
+            <div class="option-tiles">
+              {THEME_RULES[style.base].fonts.map((font) => (
+                <label class="option-tile" title={FONT_NAMES[font].hint}>
+                  <input
+                    type="radio"
+                    name="nameFont"
+                    value={font}
+                    checked={shown.nameFont === font}
+                  />
+                  <span
+                    class="font-tile-sample font-sample"
+                    data-name-font={font}
+                    aria-hidden="true"
+                  >
+                    Aa
+                  </span>
+                  <span class="choice-name">{FONT_NAMES[font].name}</span>
+                </label>
+              ))}
+            </div>
+            {fields["nameFont"] && <p class="field-error">{fields["nameFont"]}</p>}
+          </fieldset>
+
+          <fieldset class="field choice-group" id="forma">
+            <legend>Forma de los links</legend>
+            <div class="option-tiles">
+              {THEME_RULES[style.base].shapes.map((shape) => (
+                <label class="option-tile" title={SHAPE_NAMES[shape].hint}>
+                  <input
+                    type="radio"
+                    name="linkShape"
+                    value={shape}
+                    checked={shown.linkShape === shape}
+                  />
+                  <span class="shape-sample" data-shape={shape} aria-hidden="true">
+                    <span />
+                    <span />
+                  </span>
+                  <span class="choice-name">{SHAPE_NAMES[shape].name}</span>
+                </label>
+              ))}
+            </div>
+            {fields["linkShape"] && <p class="field-error">{fields["linkShape"]}</p>}
+          </fieldset>
+
+          <div class="field style-radius" id="redondeo">
+            <label for="radius">Redondeo</label>
+            <div class="style-radius-control">
+              <input
+                id="radius"
+                type="range"
+                name="radius"
+                min="0"
+                max={MAX_RADIUS}
+                step="1"
+                value={shown.radius}
+                aria-describedby="radius-hint"
+              />
+              <output for="radius" data-radius-value>
+                {shown.radius} px
+              </output>
+            </div>
+            <p class="field-hint" id="radius-hint">
+              Las esquinas de las tarjetas y los recuadros de la página.
+            </p>
+            {fields["radius"] && <p class="field-error">{fields["radius"]}</p>}
+          </div>
+
+          <div class="admin-form-actions save-bar" data-save-bar>
+            <p class="save-bar-status" role="status" data-unsaved-status></p>
+            <button type="button" class="button is-quiet" data-discard hidden>
+              Descartar
+            </button>
+            <button type="button" class="button is-quiet save-bar-preview" data-open-preview hidden>
+              Ver
+            </button>
+            <button type="submit" class="button">
+              Guardar<span class="save-bar-long">&nbsp;cambios</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <button type="button" class="button preview-fab" data-open-preview hidden>
+        Vista previa
+      </button>
+      <div class="preview-sheet-backdrop" data-close-preview hidden></div>
+      <section
+        class="workspace-preview"
+        id="panel-vista-previa"
+        aria-labelledby="preview-title"
+        data-preview-sheet
+      >
+        <div class="preview-sheet-head">
+          <h2 class="preview-sheet-title" id="preview-title">
+            Vista previa
+          </h2>
+          <button type="button" class="button is-quiet" data-close-preview hidden>
+            Cerrar
+          </button>
+        </div>
+        <p class="workspace-preview-hint">
+          Tu página con este estilo, en el modo que estás editando.
+        </p>
+        <iframe
+          class="workspace-preview-frame"
+          src={stylePreviewUrl(
+            style.base,
+            {
+              colors: shown.colors,
+              nameFont: shown.nameFont,
+              linkShape: shown.linkShape,
+              radius: shown.radius,
+            },
+            "dark",
+          )}
+          title={`Vista previa de ${style.name}`}
+          data-preview-frame
+        ></iframe>
+      </section>
+    </div>
+  )}
+</AdminLayout>

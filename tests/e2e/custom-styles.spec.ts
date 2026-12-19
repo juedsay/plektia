@@ -12,7 +12,7 @@ import {
   useOnlyCustomStyleAs,
 } from "./support/session";
 
-// "Mis estilos" en el panel (tarea 39d, SPEC-custom-styles): ver y crear.
+// "Mis estilos" en el panel (SPEC-custom-styles): ver, crear, mantener y editar.
 const ACCOUNT = "avatar@plektia.test";
 
 test.describe.configure({ mode: "serial" });
@@ -21,7 +21,10 @@ test.use({
 });
 
 async function violations(page: Page) {
+  // La vista previa se mide aparte (es la página pública): sus landmarks
+  // repetirían los del panel, y acá puede tener poco contraste a propósito.
   const results = await new AxeBuilder({ page })
+    .exclude("[data-preview-frame]")
     .withTags(["wcag2a", "wcag2aa", "wcag2aaa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
   return results.violations.map((violation) => ({
@@ -148,6 +151,123 @@ test("duplicar y renombrar un estilo", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "De prueba", exact: true })).toBeVisible();
 });
 
+test("editar un estilo: avisa el contraste, se ve antes de guardar y cambia la página que lo usa", async ({
+  page,
+  request,
+}) => {
+  const pageId = "5a7a0000-0000-4000-8000-0000000000e6";
+  const handle = "e2e-estilo-editado";
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) blocked.push(message.text());
+  });
+  await deletePage(pageId);
+  try {
+    await createPageAs(ACCOUNT, pageId, handle);
+    await insertCustomStylesAs(ACCOUNT, 1);
+    await useOnlyCustomStyleAs(ACCOUNT, pageId);
+
+    await page.goto("/admin/estilos");
+    await page.getByRole("link", { name: "Editar De prueba" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("De prueba");
+    await expect(page.getByText(`Al guardar cambia en /${handle}.`)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeHidden();
+
+    const dark = page.getByRole("tabpanel", { name: "Oscuro" });
+    const preview = page.frameLocator("iframe[data-preview-frame]").locator("body");
+    await dark.getByLabel("Texto", { exact: true }).fill("#777777");
+    await expect(dark.getByText(/para leerse bien pide 7:1/)).toBeVisible();
+    await expect(preview).toHaveCSS("color", "rgb(119, 119, 119)");
+    expect(await violations(page)).toEqual([]);
+    await dark.getByRole("button", { name: /^Usar el más cercano que cumple/ }).click();
+    await expect(dark.getByText(/para leerse bien pide 7:1/)).toBeHidden();
+
+    await dark.getByLabel("Fondo", { exact: true }).fill("#102030");
+    await expect(preview).toHaveCSS("background-color", "rgb(16, 32, 48)");
+    await page.getByRole("tab", { name: "Claro" }).click();
+    const light = page.getByRole("tabpanel", { name: "Claro" });
+    // Un contraste bajo avisa, pero se puede guardar.
+    await light.getByLabel("Acento", { exact: true }).fill("#999999");
+    await expect(preview).toHaveAttribute("data-mode", "light");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+    expect(blocked).toEqual([]);
+    expect(await violations(page)).toEqual([]);
+
+    const publicPage = await (await request.get(`/${handle}`)).text();
+    expect(publicPage).toContain("--color-bg:#102030;");
+    expect(publicPage).toContain("--color-accent:#999999;");
+    await page.goto("/admin/estilos");
+    await expect(page.locator(".style-card")).toContainText("Contraste bajo");
+  } finally {
+    await deletePage(pageId);
+  }
+});
+
+test("editar: un color mal escrito se marca en su pestaña, y Descartar vuelve a lo guardado", async ({
+  page,
+}) => {
+  await insertCustomStylesAs(ACCOUNT, 1);
+  await page.goto("/admin/estilos");
+  await page.getByRole("link", { name: "Editar De prueba" }).click();
+  // La barra entra entera también en el celular más angosto.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.locator("[name='colors.dark.bg']").fill("#101010");
+  const overflowing = await page.locator("[data-save-bar]").evaluate((bar) => {
+    const edges = bar.getBoundingClientRect();
+    return [...bar.children]
+      .map((child) => child.getBoundingClientRect())
+      .filter((box) => box.width > 1 && (box.left < edges.left || box.right > edges.right)).length;
+  });
+  expect(overflowing).toBe(0);
+  await page.getByRole("tab", { name: "Claro" }).click();
+  const background = page
+    .getByRole("tabpanel", { name: "Claro" })
+    .getByLabel("Fondo", { exact: true });
+  await background.fill("rojo");
+  await page.getByRole("button", { name: /^Guardar/ }).click();
+  await expect(page.getByText("Tiene que ser un color como #1f1813.")).toBeVisible();
+  await expect(background).toHaveValue("rojo");
+  await expect(background).toHaveAttribute("aria-invalid", "true");
+  expect(await violations(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Descartar" }).click();
+  await expect(page.getByText("Tiene que ser un color como #1f1813.")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Claro" }).click();
+  await expect(background).toHaveValue("#f5f4ef");
+});
+
+test("editar el mismo estilo en dos pestañas: avisa antes de pisar lo otro", async ({
+  page,
+  context,
+}) => {
+  await insertCustomStylesAs(ACCOUNT, 1);
+  await page.goto("/admin/estilos");
+  await page.getByRole("link", { name: "Editar De prueba" }).click();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  for (const [tab, color] of [
+    [other, "#101010"],
+    [page, "#202020"],
+  ] as const) {
+    await tab.getByRole("tabpanel", { name: "Oscuro" }).getByLabel("Fondo").first().fill(color);
+    await tab.getByRole("button", { name: "Guardar cambios" }).click();
+  }
+  await expect(page.getByRole("alert")).toContainText("cambió en otra pestaña");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page).toHaveURL(/\?guardado$/);
+  await expect(page.locator("[name='colors.dark.bg']")).toHaveValue("#202020");
+});
+
+test("el estilo de otra cuenta, o uno que no existe, responde 404", async ({ page }) => {
+  // El estilo del seed, de member@plektia.test.
+  for (const id of ["c5000000-0000-4000-8000-0000000000d1", "cualquiera"]) {
+    const response = await page.goto(`/admin/estilos/${id}`);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("No encontramos ese estilo");
+  }
+});
+
 test("borrar un estilo en uso: avisa en qué página y la página vuelve a su variante", async ({
   page,
   context,
@@ -192,7 +312,7 @@ test("borrar un estilo en uso: avisa en qué página y la página vuelve a su va
 
 test("sin sesión, Estilos manda al login", async ({ playwright, baseURL }) => {
   const anonymous = await playwright.request.newContext({ baseURL: baseURL ?? "" });
-  for (const path of ["/admin/estilos", "/admin/estilos/nuevo"]) {
+  for (const path of ["/admin/estilos", "/admin/estilos/nuevo", "/admin/estilos/cualquiera"]) {
     const response = await anonymous.get(path, { maxRedirects: 0 });
     expect([302, 303]).toContain(response.status());
     expect(response.headers()["location"]).toContain("/login");

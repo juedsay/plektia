@@ -119,7 +119,7 @@ Tabla `public.custom_styles`:
   - **colores:** un selector de color con campo hex por token, en dos solapas (Oscuro y Claro), con
     el aviso de contraste junto a cada color y el botón "Usar el más cercano que cumple";
   - **tipografía, forma y redondeo:** las fichas compactas de Página.
-- **Vista previa:** `/admin/vista-previa?borrador` suma `customStyle=<tokens codificados>`, validados
+- **Vista previa:** `/admin/vista-previa?customStyle=<tokens en JSON>&colorMode=<modo>`, validados
   con el mismo esquema que al guardar. Lo inválido se ignora.
 - **Página → Estilo:** primero aparece la fila "Mis estilos" (con "Crear estilo" al final) y después
   las familias de hoy. Elegir uno propio guarda `custom_style_id` y deja `theme` en su base.
@@ -145,7 +145,7 @@ editar estilos desde una app de IA queda para `ai-styles`.
 
 ## Tech stack
 
-Es el de hoy: Astro 7.3 con islas React 19 (el editor es una isla), Zod 4, Supabase (Postgres, RLS y
+Es el de hoy: Astro 7.3 (el editor es un formulario con un script chico, sin isla de React), Zod 4, Supabase (Postgres, RLS y
 pgTAP), Cloudflare Workers, Vitest y Playwright. **Sin dependencias nuevas**: el selector de color es
 `<input type="color">` nativo, más un campo hex, y el contraste se calcula con la fórmula de WCAG
 que ya usa `theme-tokens.test.ts`.

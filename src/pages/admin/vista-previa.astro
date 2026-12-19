@@ -3,18 +3,21 @@
 // la que se trabaja, recién leída de la base (sin pasar por la caché). Va en un
 // iframe del inicio y de la pantalla Página; es la única ruta que se puede
 // embeber, y solo en el propio sitio. Con `?borrador`, muestra los cambios que
-// la pantalla Página todavía no guardó (src/ui/view/page-draft.ts).
+// la pantalla Página todavía no guardó; con `?customStyle`, los del editor de
+// estilos (src/ui/view/page-draft.ts).
 import { getPublicPage } from "@/application/public/get-public-page";
 import { publicPages } from "@/composition/runtime";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import ProfilePage from "@/ui/components/ProfilePage.astro";
-import { withDraft } from "@/ui/view/page-draft";
+import { withDraft, withStyleDraft } from "@/ui/view/page-draft";
 
 const { currentPage } = await loadWorkspace(Astro);
 const result = currentPage
   ? await getPublicPage({ pages: publicPages() })(currentPage.handle)
   : null;
 if (!result?.ok) return new Response(null, { status: 404 });
+const search = Astro.url.searchParams;
+const page = withStyleDraft(withDraft(result.value, search), search);
 ---
 
-<ProfilePage page={withDraft(result.value, Astro.url.searchParams)} preview />
+<ProfilePage page={page} preview />

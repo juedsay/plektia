@@ -3,7 +3,10 @@
 // sobre la página recién leída, con las mismas reglas que al guardar. Nada se
 // escribe: lo que no pasa la validación se muestra como está guardado.
 import type { PublicPage } from "@/application/ports/public-page-reader";
-import { parsePageSettings, type PageSettings } from "@/domain/page";
+import { parseStyleSettings } from "@/domain/custom-style";
+import { COLOR_MODES, parsePageSettings, type PageSettings } from "@/domain/page";
+import { isAvailableTheme } from "@/domain/theme";
+import { STYLE_DRAFT_PARAM } from "@/ui/view/style-draft";
 
 /** Marca de la URL: con ella, la vista previa usa los campos de abajo. */
 export const DRAFT_PARAM = "borrador";
@@ -69,4 +72,31 @@ export function withDraft(page: PublicPage, search: URLSearchParams): PublicPage
     parsed = parse(draft);
   }
   return parsed.ok ? { ...page, ...parsed.value } : page;
+}
+
+/**
+ * La página con un estilo propio sin guardar (el editor de estilos), aunque la
+ * página use otro. Con las mismas reglas que al guardar: si el estilo no es
+ * válido, la página queda como está.
+ */
+export function withStyleDraft(page: PublicPage, search: URLSearchParams): PublicPage {
+  const draft = search.get(STYLE_DRAFT_PARAM);
+  if (draft === null) return page;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(draft);
+  } catch {
+    return page;
+  }
+  if (typeof raw !== "object" || raw === null || !("base" in raw)) return page;
+  const { base } = raw;
+  if (typeof base !== "string" || !isAvailableTheme(base)) return page;
+  const settings = parseStyleSettings(base, raw);
+  if (!settings.ok) return page;
+  const colorMode = COLOR_MODES.find((mode) => mode === search.get("colorMode"));
+  return {
+    ...page,
+    colorMode: colorMode ?? page.colorMode,
+    customStyle: { base, ...settings.value },
+  };
 }

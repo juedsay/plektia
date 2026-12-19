@@ -11,6 +11,8 @@ const PREVIEW_PATH = "/admin/vista-previa";
 interface Options {
   /** Carga la URL en el marco; por defecto, sin sumar pasos al "atrás" del navegador. */
   readonly load?: (frame: HTMLIFrameElement, url: string) => void;
+  /** La URL con lo que tiene el formulario; `null` si por ahora no hay nada para mostrar. */
+  readonly urlOf?: (form: HTMLFormElement) => string | null;
 }
 
 const replaceInFrame = (frame: HTMLIFrameElement, url: string) => {
@@ -21,7 +23,10 @@ const replaceInFrame = (frame: HTMLIFrameElement, url: string) => {
 export function connectDraftPreview(
   form: HTMLFormElement,
   frame: HTMLIFrameElement,
-  { load = replaceInFrame }: Options = {},
+  {
+    load = replaceInFrame,
+    urlOf = (edited) => draftPreviewUrl(PREVIEW_PATH, new FormData(edited)),
+  }: Options = {},
 ): () => void {
   let pending: ReturnType<typeof setTimeout> | undefined;
   let shown = "";
@@ -29,8 +34,8 @@ export function connectDraftPreview(
   const refresh = () => {
     clearTimeout(pending);
     pending = setTimeout(() => {
-      const url = draftPreviewUrl(PREVIEW_PATH, new FormData(form));
-      if (url === shown) return;
+      const url = urlOf(form);
+      if (url === null || url === shown) return;
       shown = url;
       load(frame, url);
     }, DRAFT_DELAY_MS);

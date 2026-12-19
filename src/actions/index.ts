@@ -33,6 +33,8 @@ import { createStyle } from "@/application/styles/create-style";
 import { deleteStyle } from "@/application/styles/delete-style";
 import { duplicateStyle } from "@/application/styles/duplicate-style";
 import { renameStyle } from "@/application/styles/rename-style";
+import { updateStyle } from "@/application/styles/update-style";
+import { settingsFromFields } from "@/ui/view/style-draft";
 import { formFields, toFormResult } from "@/actions/form-result";
 import { ok } from "@/domain/result";
 import {
@@ -71,7 +73,7 @@ async function repositoriesOf(context: ActionAPIContext) {
 }
 
 /** En un formulario la versión viaja como texto; si no es un número, la validación la rechaza. */
-function withVersion(values: Readonly<Record<string, string>>) {
+function withVersion(values: Readonly<Record<string, string>>): Record<string, unknown> {
   return { ...values, version: Number(values["version"]) };
 }
 
@@ -459,6 +461,23 @@ export const server = {
         const { styles } = await repositoriesOf(context);
         const values = formFields(form);
         return toFormResult(await renameStyle({ styles })(withVersion(values)), values);
+      },
+    }),
+    /** `{ id, version }` y los ajustes del editor (src/ui/view/style-draft.ts). */
+    update: defineAction({
+      accept: "form",
+      handler: async (form, context) => {
+        const { styles } = await repositoriesOf(context);
+        const values = formFields(form);
+        const { id, version } = withVersion(values);
+        return toFormResult(
+          await updateStyle({ styles, cache: pageCache() })({
+            id,
+            version,
+            ...settingsFromFields(values),
+          }),
+          values,
+        );
       },
     }),
     /** `{ id, version }`: las páginas que lo usan vuelven a su variante. */

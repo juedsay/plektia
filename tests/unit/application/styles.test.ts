@@ -4,6 +4,7 @@ import { createStyle } from "@/application/styles/create-style";
 import { deleteStyle } from "@/application/styles/delete-style";
 import { duplicateStyle } from "@/application/styles/duplicate-style";
 import { renameStyle } from "@/application/styles/rename-style";
+import { updateStyle } from "@/application/styles/update-style";
 import { listStyles } from "@/application/styles/list-styles";
 import { CUSTOM_STYLE_LIMIT, startingStyle } from "@/domain/custom-style";
 
@@ -197,5 +198,89 @@ describe("deleteStyle", () => {
     });
     expect(repo.styles).toHaveLength(1);
     expect(cache.purged).toEqual([]);
+  });
+});
+
+describe("updateStyle", () => {
+  async function styleInUse() {
+    const created = await repo.createStyle(startingStyle("punto", "Mi lana"));
+    if (!created.ok) throw new Error("no se creó");
+    const inUse = { ...created.value, pages: [{ handle: "julian", displayName: "Julián" }] };
+    repo.styles = [inUse];
+    const { id, version, colors, nameFont, linkShape } = inUse;
+    const cache = new RecordingPageCache();
+    return {
+      cache,
+      update: updateStyle({ styles: repo, cache }),
+      input: { id, version, colors, nameFont, linkShape, radius: 20 },
+    };
+  }
+
+  it("guarda los ajustes y purga las páginas que lo usan", async () => {
+    const { update, input, cache } = await styleInUse();
+    expect(await update(input)).toMatchObject({
+      ok: true,
+      value: { name: "Mi lana", base: "punto", radius: 20, version: 2 },
+    });
+    expect(cache.purged).toEqual(["profile:julian"]);
+  });
+
+  it("un contraste bajo se guarda igual, marcado", async () => {
+    const { update, input } = await styleInUse();
+    const dark = { ...input.colors.dark, fg: "#777777" };
+    expect(await update({ ...input, colors: { ...input.colors, dark } })).toMatchObject({
+      ok: true,
+      value: { meetsAaa: false },
+    });
+  });
+
+  it("un doble clic (versión vieja, mismos ajustes) no es un conflicto", async () => {
+    const { update, input } = await styleInUse();
+    await update(input);
+    expect(await update(input)).toMatchObject({ ok: true, value: { version: 2 } });
+  });
+
+  it("si cambió en el medio, es un conflicto y no purga", async () => {
+    const { update, input, cache } = await styleInUse();
+    await update({ ...input, radius: 4 });
+    cache.purged.length = 0;
+    expect(await update(input)).toEqual({ ok: false, error: "conflict" });
+    expect(repo.styles[0]?.radius).toBe(4);
+    expect(cache.purged).toEqual([]);
+  });
+
+  it.each([
+    [{ radius: 25 }, "radius"],
+    [{ radius: Number.NaN }, "radius"],
+    [{ linkShape: "rows" }, "linkShape"],
+    [{ nameFont: "comic" }, "nameFont"],
+    [{ colors: undefined }, "colors"],
+  ])("rechaza %o sin guardar nada", async (change, field) => {
+    const { update, input } = await styleInUse();
+    const result = await update({ ...input, ...change });
+    expect(result.ok).toBe(false);
+    if (!result.ok && typeof result.error === "object") {
+      expect(Object.keys(result.error.fields)).toEqual([field]);
+    }
+    expect(repo.styles[0]?.version).toBe(1);
+  });
+
+  it("un color que no es un color marca ese campo, y no cambia el nombre ni la base", async () => {
+    const { update, input } = await styleInUse();
+    const light = { ...input.colors.light, bg: "red;}" };
+    const result = await update({ ...input, colors: { ...input.colors, light } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { fields: { "colors.light.bg": expect.stringContaining("#1f1813") as string } },
+    });
+    expect(await update({ ...input, name: "Otro", base: "tecnico" })).toMatchObject({
+      ok: true,
+      value: { name: "Mi lana", base: "punto" },
+    });
+  });
+
+  it("un estilo que no existe", async () => {
+    const { update, input } = await styleInUse();
+    expect(await update({ ...input, id: REQUEST_ID })).toEqual({ ok: false, error: "not_found" });
   });
 });

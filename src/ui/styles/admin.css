@@ -2343,6 +2343,18 @@
   padding-inline: var(--space-3);
 }
 
+/* En un celular angosto no entran el estado y los tres botones: la barra a la
+   vista ya dice que hay cambios, y el estado queda para lectores de pantalla. */
+@media (max-width: 25rem) {
+  .admin-form[data-floating] .save-bar-status {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
 @keyframes save-bar-in {
   from {
     opacity: 0;
@@ -2514,7 +2526,9 @@
 #modo,
 #acento,
 #forma,
-#letra {
+#letra,
+#colores,
+#redondeo {
   scroll-margin-top: calc(var(--admin-bar-height, 0px) + var(--target-min) + var(--space-6));
 }
 
@@ -2641,4 +2655,108 @@
 
 .style-card-panel ul {
   padding-left: var(--space-5);
+}
+
+/* ── Editor de un estilo propio (/admin/estilos/{id}) ─────────────────────── */
+
+.style-editor-back {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.style-editor-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--color-fg);
+}
+
+.style-colors {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.style-colors-title,
+.style-mode-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.style-mode-title {
+  font-size: var(--text-link);
+}
+
+/* A diferencia de las de Inicio, estas pestañas también van en escritorio. */
+.style-colors .style-mode-tabs:not([hidden]) {
+  display: grid;
+  margin-bottom: 0;
+}
+
+.style-mode-tabs [data-mode-issues] {
+  margin-inline-start: var(--space-2);
+}
+
+.style-mode-panel {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.style-mode-panel[role="tabpanel"][data-inactive] {
+  display: none;
+}
+
+/* Con las pestañas a la vista, el modo ya está dicho. */
+.style-mode-tabs:not([hidden]) ~ .style-mode-panel .style-mode-title {
+  display: none;
+}
+
+.style-color-inputs {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.style-color-inputs input:not([type="color"]) {
+  max-width: 9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.style-color-inputs input[type="color"] {
+  flex: none;
+  width: 4rem;
+  height: auto;
+  padding: var(--space-1);
+  cursor: pointer;
+}
+
+.style-color-inputs input[hidden],
+.style-color-contrast[hidden],
+.style-color-contrast [hidden] {
+  display: none;
+}
+
+.style-color-contrast {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.style-radius-control {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.style-radius-control input {
+  max-width: 20rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--color-fg);
+}
+
+.style-radius-control output {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

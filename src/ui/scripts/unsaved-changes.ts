@@ -4,6 +4,8 @@
 //   (`data-floating` y `data-dirty` en el formulario, el resto es CSS);
 // - "Descartar" vuelve el formulario a lo guardado (y la vista previa con él);
 // - salir de la pantalla con cambios pide confirmación al navegador.
+// Con `data-save-failed`, el formulario volvió de un guardado que falló: lo que
+// trae está sin guardar, y "Descartar" vuelve a pedir la pantalla.
 
 /** Lo que tiene el formulario ahora. */
 function snapshot(form: HTMLFormElement): string {
@@ -37,13 +39,26 @@ function savedSnapshot(form: HTMLFormElement): string {
   return new URLSearchParams(entries).toString();
 }
 
-export function connectUnsavedChanges(form: HTMLFormElement): void {
+interface Options {
+  /** Vuelve a pedir la pantalla con lo guardado (sin repetir el envío que falló). */
+  readonly reopen?: () => void;
+}
+
+const reopenPage = () => {
+  window.location.assign(window.location.pathname);
+};
+
+export function connectUnsavedChanges(
+  form: HTMLFormElement,
+  { reopen = reopenPage }: Options = {},
+): void {
   const status = form.querySelector<HTMLElement>("[data-unsaved-status]");
   const discard = form.querySelector<HTMLButtonElement>("[data-discard]");
   const saved = savedSnapshot(form);
-  let submitting = false;
+  let leaving = false;
 
-  const isDirty = () => snapshot(form) !== saved;
+  const saveFailed = form.hasAttribute("data-save-failed");
+  const isDirty = () => saveFailed || snapshot(form) !== saved;
   const update = () => {
     const dirty = isDirty();
     form.toggleAttribute("data-dirty", dirty);
@@ -59,13 +74,18 @@ export function connectUnsavedChanges(form: HTMLFormElement): void {
     setTimeout(update, 0);
   });
   discard?.addEventListener("click", () => {
+    if (saveFailed) {
+      leaving = true;
+      reopen();
+      return;
+    }
     form.reset();
   });
   form.addEventListener("submit", () => {
-    submitting = true;
+    leaving = true;
   });
   window.addEventListener("beforeunload", (event) => {
-    if (submitting || !form.isConnected || !isDirty()) return;
+    if (leaving || !form.isConnected || !isDirty()) return;
     event.preventDefault();
   });
   update();

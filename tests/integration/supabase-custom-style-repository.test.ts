@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { deleteStyle } from "@/application/styles/delete-style";
 import { duplicateStyle } from "@/application/styles/duplicate-style";
 import { renameStyle } from "@/application/styles/rename-style";
+import { updateStyle } from "@/application/styles/update-style";
 import { createStyle } from "@/application/styles/create-style";
 import { CUSTOM_STYLE_LIMIT, startingStyle } from "@/domain/custom-style";
 import { THEMES } from "@/domain/theme";
@@ -107,6 +108,29 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
       expect(await remove({ id: copyId, version: 2 })).toMatchObject({ ok: true });
     }
     expect((await repo.listOwn()).map((style) => style.name)).toEqual(["Original"]);
+  });
+
+  it("guarda los ajustes: la base marca el contraste, y repetir el pedido no cambia nada", async () => {
+    const created = await repo.createStyle(startingStyle("punto", "Para editar"));
+    if (!created.ok) throw new Error("no se creó");
+    const { id, version, colors, nameFont, linkShape } = created.value;
+    const dark = { ...colors.dark, fg: "#777777" };
+    const input = { id, version, colors: { ...colors, dark }, nameFont, linkShape, radius: 4 };
+    const update = updateStyle({ styles: repo, cache: new RecordingPageCache() });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await update(input)).toMatchObject({
+        ok: true,
+        value: { name: "Para editar", radius: 4, meetsAaa: false, version: 2, colors: { dark } },
+      });
+    }
+    expect(await update({ ...input, radius: 8 })).toEqual({ ok: false, error: "conflict" });
+  });
+
+  it("no edita el estilo de otra cuenta", async () => {
+    const { colors, nameFont, linkShape, radius } = startingStyle("punto", "Ajeno");
+    expect(
+      await repo.updateSettings(MEMBER_STYLE_ID, 1, { colors, nameFont, linkShape, radius }),
+    ).toEqual({ ok: false, error: "not_found" });
   });
 
   it("no renombra ni borra el estilo de otra cuenta", async () => {
