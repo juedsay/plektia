@@ -11,7 +11,8 @@ import ShareDialog from "@/ui/components/ShareDialog.astro";
 import Topbar from "@/ui/components/Topbar.astro";
 import type { Accent, ColorMode, NameFont } from "@/domain/page";
 import type { Theme } from "@/domain/theme";
-import { styleHash, THEME_INLINE_STYLES } from "@/ui/styles/themes/inline";
+import { customStyleCss, PAGE_CUSTOM_STYLE_ID, type CustomStyleLook } from "@/domain/custom-style";
+import { styleHash, THEME_INLINE_STYLES, uncachedStyleHash } from "@/ui/styles/themes/inline";
 
 interface Props {
   title: string;
@@ -40,6 +41,8 @@ interface Props {
   preview?: boolean;
   /** Lo que se comparte cuando no hay canónica (la vista previa comparte el perfil público). */
   publicUrl?: URL | undefined;
+  /** Los colores y el redondeo de un estilo propio (SPEC-custom-styles); pisan los de la variante. */
+  customStyle?: CustomStyleLook | null | undefined;
 }
 const {
   title,
@@ -56,9 +59,19 @@ const {
   width = "column",
   preview = false,
   publicUrl,
+  customStyle = null,
 } = Astro.props;
 const themeStyle = THEME_INLINE_STYLES[theme];
 if (themeStyle) Astro.csp?.insertStyleHash(styleHash(themeStyle));
+// El estilo propio va en línea después de la hoja de su base, con su hash en la
+// CSP. Lo arma `customStyleCss` con valores validados: ningún texto del dueño.
+const customCss = customStyle ? customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle) : null;
+if (customCss) Astro.csp?.insertStyleHash(uncachedStyleHash(customCss));
+// La barra del navegador acompaña al fondo: el del estilo propio, o el de tokens.css.
+const themeColor = {
+  light: customStyle?.colors.light.bg ?? "#f5f4ef",
+  dark: customStyle?.colors.dark.bg ?? "#121315",
+};
 // Se comparte la URL canónica (sin query strings); si no hay, la pública indicada
 // o, en último caso, la de la página.
 const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.url)).href;
@@ -72,11 +85,11 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
     {/* La barra del navegador acompaña al modo (los fondos de tokens.css). */}
     {mode === "auto" ? (
       <>
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f4ef" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121315" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={themeColor.light} />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={themeColor.dark} />
       </>
     ) : (
-      <meta name="theme-color" content={mode === "light" ? "#f5f4ef" : "#121315"} />
+      <meta name="theme-color" content={mode === "light" ? themeColor.light : themeColor.dark} />
     )}
     {preview && <base target="_blank" />}
     {/* La marca queda declarada (botones y títulos del sitio) y se precarga si nombra la página. */}
@@ -95,12 +108,22 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
       structuredData={structuredData}
     />
     {themeStyle && <style is:inline set:html={THEME_INLINE_STYLES[theme]} />}
+    {/* Se arma de nuevo acá (es determinista): el hash de arriba es del mismo texto. */}
+    {customStyle && (
+      <style is:inline set:html={customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle)} />
+    )}
     {/* Lado A / B escribe sus títulos a mano: la fuente se declara solo ahí. */}
     {theme === "cassette" && <Font cssVariable="--font-hand" />}
     {theme === "bitmap" && <Font cssVariable="--font-pixel" preload />}
     <slot name="head" />
   </head>
-  <body data-theme={theme} data-mode={mode} data-accent={accent} data-name-font={nameFont}>
+  <body
+    data-theme={theme}
+    data-mode={mode}
+    data-accent={accent}
+    data-name-font={nameFont}
+    data-custom-style={customCss ? PAGE_CUSTOM_STYLE_ID : undefined}
+  >
     <div class:list={["page", { "is-wide": width === "wide" }]}>
       <Topbar share={share} siteNav={width === "wide"} />
       <main>

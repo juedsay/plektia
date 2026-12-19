@@ -11,5 +11,7 @@ rules:
     # - datos estructurados pasados por `jsonLd()` (src/ui/view/seo.ts), que escapa
     #   `<`, `>` y `&` y tiene tests contra el cierre de `</script>`;
     # - la hoja de un estilo, `THEME_INLINE_STYLES[...]` (src/ui/styles/themes/inline.ts):
-    #   CSS fijo del build, sin nada que escriba el usuario (`set:text` rompería `>`).
-    pattern-regex: 'set:html\s*=\s*\{(?!jsonLd\(|THEME_INLINE_STYLES\[)'
+    #   CSS fijo del build, sin nada que escriba el usuario (`set:text` rompería `>`);
+    # - el CSS de un estilo propio, `customStyleCss(...)` (src/domain/custom-style.ts): solo
+    #   emite colores `#rrggbb` y enteros ya validados, y tiene tests contra `</style>`.
+    pattern-regex: 'set:html\s*=\s*\{(?!jsonLd\(|THEME_INLINE_STYLES\[|customStyleCss\()'

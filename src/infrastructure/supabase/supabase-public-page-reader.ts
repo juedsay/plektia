@@ -9,6 +9,7 @@ import type {
   PublicProfileDirectory,
 } from "@/application/ports/public-page-reader";
 import type { Handle } from "@/domain/handle";
+import { MAX_RADIUS } from "@/domain/custom-style";
 import { LINK_HIGHLIGHTS, LINK_KINDS, LINK_PLACEMENTS } from "@/domain/link";
 import { ACCENTS, COLOR_MODES, LINK_SHAPES, NAME_FONTS } from "@/domain/page";
 import { PROVIDERS } from "@/domain/provider";
@@ -55,6 +56,28 @@ const PublicLinkSchema = z.object({
     .transform((path) => path ?? null),
 });
 
+// El estilo propio de la página: la base valida el formato con un check; acá
+// se vuelve a validar antes de que llegue al CSS.
+const HexColor = z.string().regex(/^#[0-9a-f]{6}$/);
+const ModeColors = z.strictObject({
+  bg: HexColor,
+  surface: HexColor,
+  fg: HexColor,
+  accent: HexColor,
+  live: HexColor,
+});
+const CustomStyleSchema = z
+  .object({
+    base: z.enum(THEMES),
+    tokens: z.strictObject({
+      colors: z.strictObject({ dark: ModeColors, light: ModeColors }),
+      nameFont: z.enum(NAME_FONTS),
+      linkShape: z.enum(LINK_SHAPES),
+      radius: z.number().int().min(0).max(MAX_RADIUS),
+    }),
+  })
+  .transform(({ base, tokens }) => ({ base, ...tokens }));
+
 const RowSchema = z.object({
   handle: z.string(),
   display_name: z.string(),
@@ -66,6 +89,8 @@ const RowSchema = z.object({
   accent: z.enum(ACCENTS),
   link_shape: z.enum(LINK_SHAPES),
   name_font: z.enum(NAME_FONTS),
+  // Sin la columna (Worker nuevo antes que la migración), sin estilo propio.
+  custom_style: CustomStyleSchema.nullish().transform((style) => style ?? null),
   sections: z.array(
     z.object({
       id: z.uuid(),
@@ -87,7 +112,7 @@ export class SupabasePublicPageReader implements PublicPageReader, PublicProfile
     const { data, error } = await this.client
       .from("public_page_v")
       .select(
-        "handle, display_name, show_handle, bio, avatar_path, theme, color_mode, accent, link_shape, name_font, sections, unsectioned_links",
+        "handle, display_name, show_handle, bio, avatar_path, theme, color_mode, accent, link_shape, name_font, custom_style, sections, unsectioned_links",
       )
       .eq("handle", handle)
       .maybeSingle();
@@ -106,6 +131,7 @@ export class SupabasePublicPageReader implements PublicPageReader, PublicProfile
       accent: row.accent,
       linkShape: row.link_shape,
       nameFont: row.name_font,
+      customStyle: row.custom_style,
       sections: row.sections,
       unsectionedLinks: row.unsectioned_links,
     };

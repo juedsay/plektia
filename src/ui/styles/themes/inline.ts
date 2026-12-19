@@ -35,11 +35,20 @@ type StyleHash = `sha256-${string}`;
 
 const hashes = new Map<string, StyleHash>();
 
-/** El hash `sha256-…` de un texto, como lo pide la CSP para un `<style>`. */
+/**
+ * El hash `sha256-…` de un texto, como lo pide la CSP para un `<style>`. Sin
+ * guardar: para el bloque de un estilo propio, que cambia con cada estilo (una
+ * caché crecería con cada uno que se sirva).
+ */
+export function uncachedStyleHash(css: string): StyleHash {
+  return `sha256-${createHash("sha256").update(css, "utf8").digest("base64")}`;
+}
+
+/** Como `uncachedStyleHash`, guardado: para las hojas fijas de las variantes. */
 export function styleHash(css: string): StyleHash {
   let hash = hashes.get(css);
   if (!hash) {
-    hash = `sha256-${createHash("sha256").update(css, "utf8").digest("base64")}`;
+    hash = uncachedStyleHash(css);
     hashes.set(css, hash);
   }
   return hash;

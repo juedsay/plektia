@@ -1,4 +1,5 @@
 import type { Theme } from "@/domain/theme";
+import type { CustomStyleLook } from "@/domain/custom-style";
 import type { Handle } from "@/domain/handle";
 import type { LinkHighlight, LinkKind, LinkPlacement } from "@/domain/link";
 import type { Accent, ColorMode, LinkShape, NameFont } from "@/domain/page";
@@ -66,6 +67,8 @@ export interface PublicPage {
   readonly accent: Accent;
   readonly linkShape: LinkShape;
   readonly nameFont: NameFont;
+  /** El estilo propio que usa la página (SPEC-custom-styles), sin su nombre ni su autor. */
+  readonly customStyle: CustomStyleLook | null;
   readonly sections: readonly PublicSection[];
   readonly unsectionedLinks: readonly PublicLink[];
 }
