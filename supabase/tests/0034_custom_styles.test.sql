@@ -127,7 +127,8 @@ select is((select version from public.custom_styles where id = 'c5000000-0000-40
 
 -- ── Otra cuenta ──────────────────────────────────────────────────────────────
 select pg_temp.login('22222222-2222-4222-8222-222222222222');
-select is((select count(*)::int from public.custom_styles), 0, 'otra cuenta no ve los estilos ajenos');
+select is((select count(*)::int from public.custom_styles where owner_id <> auth.uid()), 0,
+  'otra cuenta no ve los estilos ajenos');
 update public.custom_styles set name = 'Robado' where id = 'c5000000-0000-4000-8000-000000000001';
 delete from public.custom_styles where id = 'c5000000-0000-4000-8000-000000000001';
 select throws_ok(
@@ -175,7 +176,7 @@ select is(
   (select array_agg(k order by k) from public.public_page_v, jsonb_object_keys(custom_style) k
    where handle = 'juedsay'),
   array['base', 'tokens'], 'y nada más: ni el nombre ni el autor');
-select is((select custom_style from public.public_page_v where handle = 'miembro-demo'),
+select is((select custom_style from public.public_page_v where handle = 'demo-segunda'),
   null, 'una página sin estilo propio no trae nada');
 select throws_ok($$ select * from public.custom_styles $$, '42501', null, 'anon no lee la tabla de estilos');
 reset role;

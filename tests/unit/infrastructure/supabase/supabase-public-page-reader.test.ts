@@ -53,6 +53,16 @@ const row = {
   unsectioned_links: [],
 };
 
+const styleTokens = {
+  colors: {
+    dark: { bg: "#0f1f26", surface: "#162b34", fg: "#eef6f4", accent: "#f7c873", live: "#ff9c8f" },
+    light: { bg: "#f3f7f4", surface: "#ffffff", fg: "#10232b", accent: "#6b3a00", live: "#8a1029" },
+  },
+  nameFont: "nunito",
+  linkShape: "pills",
+  radius: 18,
+};
+
 describe("SupabasePublicPageReader", () => {
   it("convierte la fila de la vista en el modelo de la página", async () => {
     expect(await readerAnswering({ data: row, error: null }).getByHandle(handle)).toEqual({
@@ -66,9 +76,31 @@ describe("SupabasePublicPageReader", () => {
       accent: "cielo",
       linkShape: "pills",
       nameFont: "nunito",
+      customStyle: null,
       sections: [{ ...row.sections[0], links: [{ ...link, featured: null, live: null }] }],
       unsectionedLinks: [],
     });
+  });
+
+  it("trae el estilo propio de la página con la base y sus tokens", async () => {
+    const page = await readerAnswering({
+      data: { ...row, custom_style: { base: "punto", tokens: styleTokens } },
+      error: null,
+    }).getByHandle(handle);
+    expect(page?.customStyle).toEqual({ base: "punto", ...styleTokens });
+  });
+
+  it("un estilo propio fuera de formato no llega al CSS: falla la lectura", async () => {
+    const forged = {
+      ...styleTokens,
+      colors: { ...styleTokens.colors, dark: { ...styleTokens.colors.dark, bg: "#000;}*{x:y" } },
+    };
+    await expect(
+      readerAnswering({
+        data: { ...row, custom_style: { base: "punto", tokens: forged } },
+        error: null,
+      }).getByHandle(handle),
+    ).rejects.toThrow();
   });
 
   it("una sección sin rótulo (fila de antes de la columna) usa el automático", async () => {

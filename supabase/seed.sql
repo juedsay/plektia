@@ -120,7 +120,7 @@ insert into public.custom_styles (id, owner_id, name, base, tokens) values
                 "light": {"bg": "#f3f7f4", "surface": "#ffffff", "fg": "#10232b", "accent": "#6b3a00", "live": "#8a1029"}},
      "nameFont": "nunito", "linkShape": "pills", "radius": 18}');
 
--- Al elegir un estilo propio, `theme` queda en su base.
-update public.pages
-set custom_style_id = 'c5000000-0000-4000-8000-0000000000d1', theme = 'punto'
+-- La página pública usa la base del estilo. `theme` queda como estaba: los E2E
+-- del panel parten de él (que al elegir un estilo pase a su base es de la 39g).
+update public.pages set custom_style_id = 'c5000000-0000-4000-8000-0000000000d1'
 where handle = 'miembro-demo';

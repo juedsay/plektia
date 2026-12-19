@@ -108,7 +108,10 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
       structuredData={structuredData}
     />
     {themeStyle && <style is:inline set:html={THEME_INLINE_STYLES[theme]} />}
-    {customCss && <style is:inline set:html={customCss} />}
+    {/* Se arma de nuevo acá (es determinista): el hash de arriba es del mismo texto. */}
+    {customStyle && (
+      <style is:inline set:html={customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle)} />
+    )}
     {/* Lado A / B escribe sus títulos a mano: la fuente se declara solo ahí. */}
     {theme === "cassette" && <Font cssVariable="--font-hand" />}
     {theme === "bitmap" && <Font cssVariable="--font-pixel" preload />}
