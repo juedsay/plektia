@@ -3,9 +3,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it, vi } from "vitest";
 
+import type { CustomStyleReader } from "@/application/ports/custom-style-repository";
 import type { LinkMediaRepository } from "@/application/ports/link-media-repository";
 import type { Link, LinkWriter, Section, SectionWriter } from "@/application/ports/link-repository";
 import type { Page } from "@/application/ports/page-repository";
+import { startingStyle } from "@/domain/custom-style";
 import { err, ok } from "@/domain/result";
 import { bearerToken, mcpHeaders } from "@/infrastructure/mcp/http";
 import { createMcpServer } from "@/infrastructure/mcp/server";
@@ -28,6 +30,13 @@ const PAGE: Page = {
   customStyleId: null,
   showHandle: true,
   avatarPath: null,
+};
+const OWN_STYLE = {
+  ...startingStyle("punto", "Mi lana"),
+  id: "c5000000-0000-4000-8000-000000000001",
+  meetsAaa: true,
+  version: 1,
+  pages: [{ handle: PAGE.handle, displayName: PAGE.displayName }],
 };
 const CHANNEL_ID = "c1000000-0000-4000-8000-0000000000cc";
 const SECTION: Section = {
@@ -75,7 +84,7 @@ function fakeWriter() {
   return { writer, createLink, deleteLink };
 }
 
-function workspaceWith(canWrite: boolean) {
+function workspaceWith(canWrite: boolean, page: Page = PAGE) {
   const { writer, createLink, deleteLink } = fakeWriter();
   const purge = vi.fn(() => Promise.resolve());
   const writerOf = vi.fn(() => writer);
@@ -94,6 +103,7 @@ function workspaceWith(canWrite: boolean) {
       ),
     save,
   };
+  const listStyles = vi.fn<CustomStyleReader["listOwn"]>(() => Promise.resolve([OWN_STYLE]));
   const updatePage = vi.fn<McpWorkspace["updatePage"]>(() => Promise.resolve(ok(PAGE)));
   const workspace: McpWorkspace = {
     caller: {
@@ -103,7 +113,8 @@ function workspaceWith(canWrite: boolean) {
       accessToken: "token",
     },
     origin: "https://plektia.app",
-    pages: { listOwn: () => Promise.resolve([PAGE]), lastUsedPageId: () => Promise.resolve(null) },
+    pages: { listOwn: () => Promise.resolve([page]), lastUsedPageId: () => Promise.resolve(null) },
+    styles: { listOwn: listStyles },
     linksOf: () => ({ listOwn: () => Promise.resolve({ sections: [SECTION], links: [LINK] }) }),
     writerOf,
     mediaOf: () => media,
@@ -117,7 +128,7 @@ function workspaceWith(canWrite: boolean) {
     checkLive: () => Promise.resolve(err("rate_limited")),
     now: () => new Date("2026-10-28T12:00:00Z"),
   };
-  return { workspace, purge, writerOf, createLink, deleteLink, save, updatePage };
+  return { workspace, purge, writerOf, createLink, deleteLink, save, updatePage, listStyles };
 }
 
 async function connect(workspace: McpWorkspace): Promise<Client> {
@@ -159,6 +170,29 @@ describe("servidor MCP", () => {
     expect(byName.get("delete_section")?.annotations?.destructiveHint).toBe(true);
     expect(byName.get("get_page")?.annotations?.readOnlyHint).toBe(true);
     expect(byName.get("delete_link")?.inputSchema.required).toContain("confirm_title");
+  });
+
+  it("get_page informa el nombre del estilo propio, y null si la página usa uno de Plektia", async () => {
+    const shownStyle = async (workspace: McpWorkspace) => {
+      const client = await connect(workspace);
+      const text = textOf(await client.callTool({ name: "get_page", arguments: {} }));
+      return (
+        JSON.parse(text.slice(text.indexOf("\n") + 1)) as { page: { customStyle: string | null } }
+      ).page.customStyle;
+    };
+    const withOwn = workspaceWith(false, { ...PAGE, customStyleId: OWN_STYLE.id });
+    expect(await shownStyle(withOwn.workspace)).toBe("Mi lana");
+
+    const withVariant = workspaceWith(false);
+    expect(await shownStyle(withVariant.workspace)).toBeNull();
+    expect(withVariant.listStyles).not.toHaveBeenCalled();
+
+    // Borrado entre las dos lecturas: la página ya volvió a su variante.
+    const deleted = workspaceWith(false, {
+      ...PAGE,
+      customStyleId: "c5000000-0000-4000-8000-000000000002",
+    });
+    expect(await shownStyle(deleted.workspace)).toBeNull();
   });
 
   it("get_page devuelve el contenido marcado como datos, con ids y versiones", async () => {

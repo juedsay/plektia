@@ -1,3 +1,4 @@
+import type { CustomStyleReader } from "@/application/ports/custom-style-repository";
 import type { LinkMediaRepository } from "@/application/ports/link-media-repository";
 import type {
   LinkReader,
@@ -22,6 +23,8 @@ export interface McpWorkspace {
   /** El origen público del sitio (para armar la URL de cada página). */
   readonly origin: string;
   readonly pages: PageReader;
+  /** Solo lectura: crear y editar estilos queda en el panel (SPEC-custom-styles). */
+  readonly styles: CustomStyleReader;
   linksOf(pageId: string): LinkReader;
   /** Con `confirmTitle`, el título exacto que confirma un borrado. */
   writerOf(pageId: string, confirmTitle?: string): LinkWriter & SectionWriter;

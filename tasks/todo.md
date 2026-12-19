@@ -630,7 +630,7 @@
     - volver a una variante lo quita.
   - **Aceptación:** elegir, ver en la vista previa, guardar y verlo en la página pública, en el celular y en escritorio.
   - **Verificar:** `pnpm test`, `pnpm test:e2e` (apariencia, vista previa y estilos).
-- [ ] **Tarea 39h: Cierre** · S · Deps: 39g
+- [x] **Tarea 39h: Cierre** · S · Deps: 39g
   - `get_page` del MCP informa el nombre del estilo propio.
   - E2E completo: crear, editar, asignar, ver en público y borrar.
   - Estado de la spec y README.

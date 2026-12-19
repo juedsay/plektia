@@ -4,7 +4,8 @@
 > (`custom-styles` → `ai-styles` → `style-sharing` → `style-showcase` → `style-marketplace`).
 > Extiende [`styles`](SPEC-styles.md) y [`appearance`](SPEC-appearance.md), sobre el contrato de
 > tokens de [DESIGN.md](DESIGN.md). Hereda las convenciones de [`platform`](SPEC-platform.md).
-> Estado: **aprobado (2026-12-05)**. Decisiones tomadas en la sesión de preguntas del 2026-12-05.
+> Estado: **aprobado (2026-12-05)** e **implementado (2026-12-19)**, tareas 39a a 39h. Decisiones
+> tomadas en la sesión de preguntas del 2026-12-05.
 
 ## Objetivo
 
@@ -142,8 +143,8 @@ Tabla `public.custom_styles`:
 
 ## MCP y CLI
 
-Sin cambios en esta entrega. `get_page` informa el nombre del estilo propio si lo hay. Crear o
-editar estilos desde una app de IA queda para `ai-styles`.
+`get_page` informa el nombre del estilo propio en `page.customStyle` (`null` si la página usa uno de
+Plektia). Es el único cambio: crear o editar estilos desde una app de IA queda para `ai-styles`.
 
 ## Tech stack
 
@@ -174,9 +175,9 @@ src/application/styles/                  → crear, editar, duplicar, borrar, li
 src/application/ports/custom-style-repository.ts
 src/infrastructure/supabase/supabase-custom-style-repository.ts
 src/pages/admin/estilos/                 → lista y editor
-src/ui/islands/StyleEditor.tsx           → editor de colores con aviso de contraste
-supabase/migrations/2026120…_custom_styles.sql
-supabase/tests/00xx_custom_styles.test.sql
+src/ui/scripts/style-editor.ts            → contraste en vivo y vista previa del editor
+supabase/migrations/20261219000000_custom_styles.sql
+supabase/tests/0034_custom_styles.test.sql
 tests/unit/domain/custom-style.test.ts
 tests/e2e/custom-styles.spec.ts
 ```

@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { Link } from "@/application/ports/link-repository";
+import type { Page } from "@/application/ports/page-repository";
 import { loadStatsView, PERIODS, type Period } from "@/application/stats/stats-view";
 import type { McpWorkspace } from "@/infrastructure/mcp/workspace";
 import { DATA_ONLY_NOTE, data, pageArgument, readingOn } from "@/infrastructure/mcp/tools/shared";
@@ -21,13 +22,21 @@ function shownLink(link: Link) {
   };
 }
 
+/** El nombre del estilo propio de la página; sin uno, ni se consultan. */
+async function customStyleName(workspace: McpWorkspace, page: Page): Promise<string | null> {
+  if (page.customStyleId === null) return null;
+  const styles = await workspace.styles.listOwn();
+  return styles.find((style) => style.id === page.customStyleId)?.name ?? null;
+}
+
 export function registerReadTools(server: McpServer, workspace: McpWorkspace): void {
   server.registerTool(
     "get_page",
     {
       title: "Ver la página",
       description:
-        "Muestra una página de Plektia del usuario: perfil, secciones y links (también los " +
+        "Muestra una página de Plektia del usuario: perfil, nombre de su estilo propio (null si " +
+        "usa uno de Plektia), secciones y links (también los " +
         "ocultos), con el id y la versión que piden las herramientas que editan. Lista además " +
         "todas sus páginas." +
         DATA_ONLY_NOTE,
@@ -36,9 +45,10 @@ export function registerReadTools(server: McpServer, workspace: McpWorkspace): v
     },
     async ({ page: handle }) => {
       return readingOn(workspace, handle, async (page) => {
-        const [pages, own] = await Promise.all([
+        const [pages, own, customStyle] = await Promise.all([
           workspace.pages.listOwn(),
           workspace.linksOf(page.id).listOwn(),
+          customStyleName(workspace, page),
         ]);
         return data({
           pages: pages.map((candidate) => ({
@@ -50,6 +60,7 @@ export function registerReadTools(server: McpServer, workspace: McpWorkspace): v
             url: `${workspace.origin}/${page.handle}`,
             displayName: page.displayName,
             bio: page.bio,
+            customStyle,
           },
           sections: own.sections.map((section) => ({
             id: section.id,
