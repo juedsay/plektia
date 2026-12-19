@@ -69,6 +69,51 @@ export type Database = {
           },
         ];
       };
+      custom_styles: {
+        Row: {
+          base: Database["public"]["Enums"]["profile_theme"];
+          created_at: string;
+          id: string;
+          meets_aaa: boolean;
+          name: string;
+          owner_id: string;
+          tokens: Json;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          base: Database["public"]["Enums"]["profile_theme"];
+          created_at?: string;
+          id?: string;
+          meets_aaa?: boolean;
+          name: string;
+          owner_id?: string;
+          tokens: Json;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          base?: Database["public"]["Enums"]["profile_theme"];
+          created_at?: string;
+          id?: string;
+          meets_aaa?: boolean;
+          name?: string;
+          owner_id?: string;
+          tokens?: Json;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "custom_styles_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       featured_content: {
         Row: {
           duration_s: number | null;
@@ -316,6 +361,7 @@ export type Database = {
           bio: string | null;
           color_mode: Database["public"]["Enums"]["color_mode"];
           created_at: string;
+          custom_style_id: string | null;
           display_name: string;
           handle: string;
           id: string;
@@ -333,6 +379,7 @@ export type Database = {
           bio?: string | null;
           color_mode?: Database["public"]["Enums"]["color_mode"];
           created_at?: string;
+          custom_style_id?: string | null;
           display_name: string;
           handle: string;
           id?: string;
@@ -349,6 +396,7 @@ export type Database = {
           bio?: string | null;
           color_mode?: Database["public"]["Enums"]["color_mode"];
           created_at?: string;
+          custom_style_id?: string | null;
           display_name?: string;
           handle?: string;
           id?: string;
@@ -360,6 +408,13 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "pages_custom_style_id_fkey";
+            columns: ["custom_style_id"];
+            isOneToOne: false;
+            referencedRelation: "custom_styles";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "pages_owner_id_fkey";
             columns: ["owner_id"];
@@ -565,6 +620,7 @@ export type Database = {
           avatar_path: string | null;
           bio: string | null;
           color_mode: Database["public"]["Enums"]["color_mode"] | null;
+          custom_style: Json | null;
           display_name: string | null;
           handle: string | null;
           link_shape: Database["public"]["Enums"]["link_shape"] | null;

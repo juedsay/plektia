@@ -95,7 +95,8 @@ IA, compartir y la galería lo usen sin cambiarlo.
 
 - **El dominio decide todo:** esquema, derivación de los 12 tokens, contraste y CSS viven en
   `src/domain/custom-style.ts`, sin dependencias. El cliente y el servidor validan con el mismo
-  esquema, y el servidor recalcula `meets_aaa`.
+  esquema, y la base recalcula `meets_aaa` con las mismas reglas (el repositorio escribe con la
+  sesión del usuario: si lo mandara la app, se podría mentir llamando directo a la API).
 - **El CSS lo arma Plektia:** `customStyleCss` solo serializa valores ya validados (`#rrggbb`,
   enteros, enums). Va en línea con su hash en la CSP, como las variantes de hoy.
 - **La base aporta la pieza:** `pages.theme` sigue siendo la base; `pages.custom_style_id` suma los
