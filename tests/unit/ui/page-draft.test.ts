@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { PublicPage } from "@/application/ports/public-page-reader";
-import { DRAFT_PARAM, draftPreviewUrl, withDraft } from "@/ui/view/page-draft";
+import { startingStyle } from "@/domain/custom-style";
+import { DRAFT_PARAM, draftPreviewUrl, draftStyleId, withDraft } from "@/ui/view/page-draft";
 
 const PAGE: PublicPage = {
   handle: "juedsay",
@@ -86,5 +87,39 @@ describe("draftPreviewUrl", () => {
     expect(url.searchParams.get("theme")).toBe("punto");
     expect(url.searchParams.get("displayName")).toBe("Juli & co");
     expect(url.searchParams.has("pageId")).toBe(false);
+  });
+});
+
+describe("withDraft con estilos propios", () => {
+  const STYLE_ID = "7d3e2f1a-0b9c-4d8e-a7f6-5e4d3c2b1a09";
+  const LANA = startingStyle("punto", "Mi lana");
+  const WITH_STYLE: PublicPage = { ...PAGE, theme: "punto", customStyle: LANA };
+
+  it("draftStyleId es el id elegido; una variante o sin borrador, null", () => {
+    expect(draftStyleId(draft({ theme: STYLE_ID }))).toBe(STYLE_ID);
+    expect(draftStyleId(draft({ theme: "punto" }))).toBeNull();
+    expect(draftStyleId(new URLSearchParams({ theme: STYLE_ID }))).toBeNull();
+  });
+
+  it("muestra el estilo elegido, con su base y los demás cambios", () => {
+    expect(withDraft(PAGE, draft({ theme: STYLE_ID, displayName: "Juli" }), LANA)).toMatchObject({
+      displayName: "Juli",
+      theme: "punto",
+      customStyle: LANA,
+    });
+  });
+
+  it("elegir una variante saca el estilo propio", () => {
+    expect(withDraft(WITH_STYLE, draft({ theme: "subte" }))).toMatchObject({
+      theme: "subte",
+      customStyle: null,
+    });
+  });
+
+  it("un estilo que no es de la cuenta se ignora: queda lo guardado", () => {
+    expect(withDraft(WITH_STYLE, draft({ theme: STYLE_ID }))).toMatchObject({
+      theme: "punto",
+      customStyle: LANA,
+    });
   });
 });

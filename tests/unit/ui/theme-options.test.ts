@@ -98,3 +98,58 @@ describe("connectThemeOptions", () => {
     expect(form.checked("linkShape")).toBe("rows");
   });
 });
+
+describe("con estilos propios", () => {
+  const STYLE_ID = "7d3e2f1a-0b9c-4d8e-a7f6-5e4d3c2b1a09";
+  const reset = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  function setupWithStyle() {
+    document.body.innerHTML = `
+      <nav><a href="#forma" data-variant-only>Forma</a></nav>
+      <form data-theme-options data-chosen-linkshape="pills">
+        ${radios("theme", [STYLE_ID, "tecnico"], "tecnico")}
+        <p data-own-style-note="${STYLE_ID}" hidden></p>
+        <fieldset id="forma" data-variant-only>${radios("linkShape", LINK_SHAPES, "pills")}</fieldset>
+      </form>`;
+    const form = document.querySelector("form");
+    const note = document.querySelector<HTMLElement>("[data-own-style-note]");
+    if (!form || !note) throw new Error("falta el formulario");
+    connectThemeOptions(form);
+    const pick = (value: string) => {
+      const radio = form.querySelector<HTMLInputElement>(`input[name="theme"][value="${value}"]`);
+      if (!radio) throw new Error(`falta ${value}`);
+      radio.checked = true;
+      radio.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const hidden = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-variant-only]")].map((el) => el.hidden);
+    const shape = () =>
+      form.querySelector<HTMLInputElement>('input[name="linkShape"]:checked')?.value;
+    return { form, note, pick, hidden, shape };
+  }
+
+  it("elegir uno oculta lo que define el estilo y muestra su aviso", () => {
+    const { note, pick, hidden } = setupWithStyle();
+    pick(STYLE_ID);
+    expect(hidden()).toEqual([true, true]);
+    expect(note.hidden).toBe(false);
+  });
+
+  it("volver a una variante muestra las opciones, con lo que había elegido el dueño", () => {
+    const { note, pick, hidden, shape } = setupWithStyle();
+    pick(STYLE_ID);
+    pick("tecnico");
+    expect(hidden()).toEqual([false, false]);
+    expect(note.hidden).toBe(true);
+    expect(shape()).toBe("pills");
+  });
+
+  it("Descartar vuelve a lo guardado", async () => {
+    const { form, note, pick, hidden } = setupWithStyle();
+    pick(STYLE_ID);
+    form.reset();
+    await reset();
+    expect(hidden()).toEqual([false, false]);
+    expect(note.hidden).toBe(true);
+  });
+});

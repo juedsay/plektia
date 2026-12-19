@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 import {
   createPageAs,
@@ -31,6 +31,15 @@ async function violations(page: Page) {
     id: violation.id,
     nodes: violation.nodes.map((node) => node.target.join(" ")),
   }));
+}
+
+/** El panel pasa a trabajar con esa página (la cuenta de prueba tiene además la suya). */
+async function workOn(context: BrowserContext, baseURL: string, pageId: string) {
+  const selected = await context.request.post("/_actions/pages.select", {
+    multipart: { pageId },
+    headers: { origin: baseURL },
+  });
+  expect(selected.status()).toBe(200);
 }
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -310,6 +319,103 @@ test("borrar un estilo en uso: avisa en qué página y la página vuelve a su va
     expect(again.status()).toBe(200);
     expect(await again.text()).not.toContain("No encontramos");
   } finally {
+    await deletePage(pageId);
+  }
+});
+
+test("usar un estilo propio: se elige en Página, se ve antes de guardar y en la página pública", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const pageId = "5a7a0000-0000-4000-8000-0000000000e7";
+  const handle = "e2e-estilo-elegido";
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) blocked.push(message.text());
+  });
+  await deletePage(pageId);
+  try {
+    await createPageAs(ACCOUNT, pageId, handle);
+    await insertCustomStylesAs(ACCOUNT, 1, { bg: "#102030" });
+    await workOn(context, baseURL ?? "", pageId);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/admin/page");
+    const own = page.getByRole("radio", { name: /^De prueba/ });
+    const preview = page.frameLocator("iframe[data-preview-frame]").locator("body");
+    await expect(own).not.toBeChecked();
+    await expect(page.locator("#forma")).toBeVisible();
+
+    await own.check();
+    await expect(preview).toHaveCSS("background-color", "rgb(16, 32, 48)");
+    await expect(page.locator("#forma")).toBeHidden();
+    await expect(page.locator(".section-shortcuts").getByText("Forma")).toBeHidden();
+    await expect(page.getByRole("link", { name: "Editar este estilo" })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+
+    await page.getByRole("button", { name: "Descartar" }).click();
+    await expect(own).not.toBeChecked();
+    await expect(page.locator("#forma")).toBeVisible();
+
+    await own.check();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+    await expect(own).toBeChecked();
+    await expect(page.locator("#forma")).toBeHidden();
+    expect(blocked).toEqual([]);
+    expect(await (await request.get(`/${handle}`)).text()).toContain("--color-bg:#102030;");
+
+    // En el celular, otra variante lo saca y vuelve a mostrar las opciones.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/admin/page");
+    expect(await violations(page)).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await page.getByRole("radio", { name: /^Punto/ }).check();
+    await expect(page.locator("#forma")).toBeVisible();
+    await page.getByRole("button", { name: /^Guardar/ }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+    const publicPage = await (await request.get(`/${handle}`)).text();
+    expect(publicPage).toContain('data-theme="punto"');
+    expect(publicPage).not.toContain("data-custom-style");
+  } finally {
+    await deletePage(pageId);
+  }
+});
+
+test("sin JavaScript también se elige y se guarda; un estilo borrado en el medio se avisa", async ({
+  browser,
+  baseURL,
+}) => {
+  const pageId = "5a7a0000-0000-4000-8000-0000000000e8";
+  await deletePage(pageId);
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    baseURL: baseURL ?? "",
+    extraHTTPHeaders: { "cf-connecting-ip": `2001:db8:39::${randomBytes(2).toString("hex")}` },
+  });
+  try {
+    await signIn(context, baseURL ?? "", ACCOUNT);
+    await createPageAs(ACCOUNT, pageId, "e2e-estilo-sin-js");
+    await insertCustomStylesAs(ACCOUNT, 1);
+    await workOn(context, baseURL ?? "", pageId);
+    const page = await context.newPage();
+    await page.goto("/admin/page");
+    const own = page.getByRole("radio", { name: /^De prueba/ });
+    await own.check();
+    await page.getByRole("button", { name: /^Guardar cambios/ }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+    await expect(own).toBeChecked();
+
+    // De nuevo, sin el aviso "Guardado": espera mientras tiene el mouse encima.
+    await page.goto("/admin/page");
+    await removeCustomStylesAs(ACCOUNT);
+    await page.getByRole("button", { name: /^Guardar cambios/ }).click();
+    await expect(page.getByText("Ese estilo ya no existe. Elegí otro.")).toBeVisible();
+  } finally {
+    await context.close();
     await deletePage(pageId);
   }
 });

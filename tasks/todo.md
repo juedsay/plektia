@@ -621,11 +621,12 @@
     - editarlo cambia las páginas que lo usan;
     - axe sin violaciones en el editor.
   - **Verificar:** `pnpm test`, `pnpm test:e2e`, tamaño del script.
-- [ ] **Tarea 39g: Usarlo en una página** · M · Deps: 39c, 39f
+- [x] **Tarea 39g: Usarlo en una página** · M · Deps: 39c, 39f
   - Página → Estilo:
     - fila "Mis estilos" antes de las familias, con "Crear estilo";
     - elegir uno guarda `custom_style_id`, con vista previa en vivo;
-    - las opciones de forma y tipografía siguen a su base;
+    - el acento, la forma y la tipografía los define el estilo: en Página se ocultan y un aviso
+      lleva a editarlo (mostrarlos no cambiaría nada en la página);
     - volver a una variante lo quita.
   - **Aceptación:** elegir, ver en la vista previa, guardar y verlo en la página pública, en el celular y en escritorio.
   - **Verificar:** `pnpm test`, `pnpm test:e2e` (apariencia, vista previa y estilos).

@@ -6,6 +6,16 @@ import { readHex, type StyleColorName, type StyleMode } from "@/domain/style-col
 /** Campo de la URL de la vista previa con un estilo sin guardar, como JSON. */
 export const STYLE_DRAFT_PARAM = "customStyle";
 
+const STYLE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/**
+ * En Página, "Estilo" es un solo grupo de opciones (funciona sin JavaScript): el
+ * valor es una variante o el id de un estilo propio. Devuelve ese id, o `null`.
+ */
+export function customStyleIdOf(chosen: string | null | undefined): string | null {
+  return chosen && STYLE_ID.test(chosen) ? chosen : null;
+}
+
 /** El mismo nombre que usa la validación para su error. */
 export function colorField(mode: StyleMode, color: StyleColorName): string {
   return `colors.${mode}.${color}`;

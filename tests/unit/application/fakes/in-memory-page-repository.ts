@@ -2,10 +2,11 @@ import type { WriteError } from "@/application/ports/link-repository";
 import type {
   Page,
   PageReader,
+  PageUpdate,
   PageWriteError,
   PageWriter,
 } from "@/application/ports/page-repository";
-import { PAGE_LIMIT, type PageDraft, type PageSettings } from "@/domain/page";
+import { PAGE_LIMIT, type PageDraft } from "@/domain/page";
 import { err, ok, type Result } from "@/domain/result";
 
 /**
@@ -51,6 +52,7 @@ export class InMemoryPageRepository implements PageReader, PageWriter {
       accent: "hueso",
       linkShape: "rows",
       nameFont: "bricolage",
+      customStyleId: null,
       showHandle: true,
       avatarPath: null,
     };
@@ -58,7 +60,7 @@ export class InMemoryPageRepository implements PageReader, PageWriter {
     return Promise.resolve(ok(page));
   }
 
-  updatePageSettings(pageId: string, settings: PageSettings): Promise<Result<Page, WriteError>> {
+  updatePageSettings(pageId: string, settings: PageUpdate): Promise<Result<Page, WriteError>> {
     const index = this.pages.findIndex((page) => page.id === pageId);
     const current = this.pages[index];
     if (!current) return Promise.resolve(err("not_found"));

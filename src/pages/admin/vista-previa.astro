@@ -5,19 +5,25 @@
 // embeber, y solo en el propio sitio. Con `?borrador`, muestra los cambios que
 // la pantalla Página todavía no guardó; con `?customStyle`, los del editor de
 // estilos (src/ui/view/page-draft.ts).
+import { listStyles } from "@/application/styles/list-styles";
 import { getPublicPage } from "@/application/public/get-public-page";
 import { publicPages } from "@/composition/runtime";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import ProfilePage from "@/ui/components/ProfilePage.astro";
-import { withDraft, withStyleDraft } from "@/ui/view/page-draft";
+import { draftStyleId, withDraft, withStyleDraft } from "@/ui/view/page-draft";
 
-const { currentPage } = await loadWorkspace(Astro);
+const { repositories, currentPage } = await loadWorkspace(Astro);
 const result = currentPage
   ? await getPublicPage({ pages: publicPages() })(currentPage.handle)
   : null;
 if (!result?.ok) return new Response(null, { status: 404 });
 const search = Astro.url.searchParams;
-const page = withStyleDraft(withDraft(result.value, search), search);
+// Un estilo propio elegido sin guardar: solo se busca entre los de la cuenta.
+const styleId = draftStyleId(search);
+const chosenStyle = styleId
+  ? (await listStyles({ styles: repositories.styles })()).find(({ id }) => id === styleId)
+  : undefined;
+const page = withStyleDraft(withDraft(result.value, search, chosenStyle ?? null), search);
 ---
 
 <ProfilePage page={page} preview />

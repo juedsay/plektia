@@ -4,9 +4,11 @@ import { createPage } from "@/application/pages/create-page";
 import { listPages } from "@/application/pages/list-pages";
 import { selectPage } from "@/application/pages/select-page";
 import { updatePageSettings } from "@/application/pages/update-page-settings";
+import { startingStyle } from "@/domain/custom-style";
 import { PAGE_LIMIT } from "@/domain/page";
 
 import { InMemoryPageRepository } from "./fakes/in-memory-page-repository";
+import { InMemoryCustomStyleRepository } from "./fakes/in-memory-custom-style-repository";
 import { RecordingPageCache } from "./fakes/recording-page-cache";
 
 let repo: InMemoryPageRepository;
@@ -127,6 +129,7 @@ describe("createPage", () => {
         accent: "hueso",
         linkShape: "rows",
         nameFont: "bricolage",
+        customStyleId: null,
         showHandle: true,
         avatarPath: null,
       };
@@ -196,23 +199,63 @@ describe("selectPage", () => {
 
 describe("updatePageSettings", () => {
   const settings = { displayName: "Julián", bio: "QA", theme: "tecnico", showHandle: false };
+  let styles: InMemoryCustomStyleRepository;
+
+  beforeEach(() => {
+    styles = new InMemoryCustomStyleRepository();
+  });
+
+  it("con un estilo propio, guarda cuál y deja el tema en su base (no en lo que diga el pedido)", async () => {
+    const pageId = await created("primera");
+    const style = await styles.createStyle(startingStyle("punto", "Mi lana"));
+    if (!style.ok) throw new Error("no se creó el estilo");
+    cache.purged.length = 0;
+    const update = updatePageSettings({ pages: repo, styles, cache });
+    expect(
+      await update({ pageId, ...settings, theme: "subte", customStyleId: style.value.id }),
+    ).toMatchObject({ ok: true, value: { customStyleId: style.value.id, theme: "punto" } });
+    expect(cache.purged).toEqual(["profile:primera"]);
+
+    // Volver a una variante lo quita.
+    expect(await update({ pageId, ...settings })).toMatchObject({
+      ok: true,
+      value: { customStyleId: null, theme: "tecnico" },
+    });
+  });
+
+  it("un estilo borrado o de otra cuenta se rechaza junto al campo, sin cambiar nada", async () => {
+    const pageId = await created("primera");
+    cache.purged.length = 0;
+    expect(
+      await updatePageSettings({ pages: repo, styles, cache })({
+        pageId,
+        ...settings,
+        customStyleId: "00000000-0000-4000-8000-999999999999",
+      }),
+    ).toMatchObject({
+      ok: false,
+      error: { fields: { theme: "Ese estilo ya no existe. Elegí otro." } },
+    });
+    expect(repo.pages[0]?.displayName).toBe("primera");
+    expect(cache.purged).toEqual([]);
+  });
 
   it("guarda la presentación y purga la página pública", async () => {
     const pageId = await created("primera");
     cache.purged.length = 0;
-    expect(await updatePageSettings({ pages: repo, cache })({ pageId, ...settings })).toMatchObject(
-      {
-        ok: true,
-        value: { handle: "primera", displayName: "Julián", bio: "QA", showHandle: false },
-      },
-    );
+    expect(
+      await updatePageSettings({ pages: repo, styles, cache })({ pageId, ...settings }),
+    ).toMatchObject({
+      ok: true,
+      value: { handle: "primera", displayName: "Julián", bio: "QA", showHandle: false },
+    });
     expect(cache.purged).toEqual(["profile:primera"]);
   });
 
   it("valida antes de escribir y no purga", async () => {
     const pageId = await created("primera");
     cache.purged.length = 0;
-    const result = await updatePageSettings({ pages: repo, cache })({
+    const result = await updatePageSettings({ pages: repo, styles, cache })({
       pageId,
       ...settings,
       displayName: "",
@@ -224,7 +267,7 @@ describe("updatePageSettings", () => {
 
   it("una página que no es propia da not_found", async () => {
     expect(
-      await updatePageSettings({ pages: repo, cache })({
+      await updatePageSettings({ pages: repo, styles, cache })({
         pageId: "00000000-0000-4000-8000-999999999999",
         ...settings,
       }),
@@ -232,7 +275,7 @@ describe("updatePageSettings", () => {
   });
 
   it("sin id de página es un error de validación", async () => {
-    expect(await updatePageSettings({ pages: repo, cache })(settings)).toMatchObject({
+    expect(await updatePageSettings({ pages: repo, styles, cache })(settings)).toMatchObject({
       ok: false,
       error: { kind: "invalid_input", fields: { pageId: expect.any(String) as string } },
     });

@@ -3,7 +3,9 @@
 // JavaScript, al elegir otro estilo:
 // - acento, forma y tipografía muestran solo lo que admite el nuevo;
 // - si lo elegido no aplica, se marca la opción por defecto del estilo;
-// - volver a un estilo que sí lo admite recupera lo que había elegido el dueño.
+// - volver a un estilo que sí lo admite recupera lo que había elegido el dueño;
+// - con un estilo propio (SPEC-custom-styles) esos grupos se ocultan, porque los
+//   define el estilo, y en su lugar se ve un aviso con el link para editarlo.
 import { isAvailableTheme, THEME_RULES, type ThemeRules } from "@/domain/theme";
 
 interface Group {
@@ -45,7 +47,15 @@ export function connectThemeOptions(form: HTMLFormElement): void {
   };
   remember();
 
+  const ownStyleNotes = [...form.querySelectorAll<HTMLElement>("[data-own-style-note]")];
+  // Los atajos a esos grupos están afuera del formulario.
+  const variantOnly = document.querySelectorAll<HTMLElement>("[data-variant-only]");
+
   const apply = (theme: string) => {
+    const ownStyle = ownStyleNotes.some((note) => note.dataset["ownStyleNote"] === theme);
+    if (!ownStyle && !isAvailableTheme(theme)) return;
+    for (const note of ownStyleNotes) note.hidden = note.dataset["ownStyleNote"] !== theme;
+    for (const element of variantOnly) element.hidden = ownStyle;
     if (!isAvailableTheme(theme)) return;
     const rules = THEME_RULES[theme];
     for (const group of GROUPS) {

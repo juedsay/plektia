@@ -34,7 +34,7 @@ import { deleteStyle } from "@/application/styles/delete-style";
 import { duplicateStyle } from "@/application/styles/duplicate-style";
 import { renameStyle } from "@/application/styles/rename-style";
 import { updateStyle } from "@/application/styles/update-style";
-import { settingsFromFields } from "@/ui/view/style-draft";
+import { customStyleIdOf, settingsFromFields } from "@/ui/view/style-draft";
 import { formFields, toFormResult } from "@/actions/form-result";
 import { ok } from "@/domain/result";
 import {
@@ -548,11 +548,18 @@ export const server = {
     update: defineAction({
       accept: "form",
       handler: async (form, context) => {
-        const { pages } = await repositoriesOf(context);
+        const { pages, styles } = await repositoriesOf(context);
         const values = formFields(form);
-        // Un checkbox sin marcar no viaja en el formulario.
-        const input = { ...values, showHandle: values["showHandle"] === "on" };
-        return toFormResult(await updatePageSettings({ pages, cache: pageCache() })(input), values);
+        const input = {
+          ...values,
+          customStyleId: customStyleIdOf(values["theme"]),
+          // Un checkbox sin marcar no viaja en el formulario.
+          showHandle: values["showHandle"] === "on",
+        };
+        return toFormResult(
+          await updatePageSettings({ pages, styles, cache: pageCache() })(input),
+          values,
+        );
       },
     }),
   },

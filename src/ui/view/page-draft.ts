@@ -3,11 +3,20 @@
 // sobre la página recién leída, con las mismas reglas que al guardar. Nada se
 // escribe: lo que no pasa la validación se muestra como está guardado.
 import type { PublicPage } from "@/application/ports/public-page-reader";
-import { parseStyleSettings, type StyleSettings } from "@/domain/custom-style";
+import {
+  type CustomStyleLook,
+  parseStyleSettings,
+  type StyleSettings,
+} from "@/domain/custom-style";
 import { COLOR_MODES, parsePageSettings, type PageSettings } from "@/domain/page";
 import { STYLE_COLOR_NAMES, STYLE_MODES } from "@/domain/style-colors";
 import { isAvailableTheme, type Theme } from "@/domain/theme";
-import { colorField, settingsFromFields, STYLE_DRAFT_PARAM } from "@/ui/view/style-draft";
+import {
+  colorField,
+  customStyleIdOf,
+  settingsFromFields,
+  STYLE_DRAFT_PARAM,
+} from "@/ui/view/style-draft";
 
 /** Marca de la URL: con ella, la vista previa usa los campos de abajo. */
 export const DRAFT_PARAM = "borrador";
@@ -50,17 +59,34 @@ function savedFields(page: PublicPage): Record<DraftField, string> {
   };
 }
 
+/** El estilo propio elegido en el borrador, o `null` si eligió una variante. */
+export function draftStyleId(search: URLSearchParams): string | null {
+  return search.has(DRAFT_PARAM) ? customStyleIdOf(search.get("theme")) : null;
+}
+
 /**
  * La página con los cambios del borrador. Un campo que no pasa la validación
- * (un nombre vacío mientras se escribe) queda como está guardado.
+ * (un nombre vacío mientras se escribe) queda como está guardado. `chosenStyle`
+ * es el estilo propio de `draftStyleId`, ya leído de la cuenta.
  */
-export function withDraft(page: PublicPage, search: URLSearchParams): PublicPage {
+export function withDraft(
+  page: PublicPage,
+  search: URLSearchParams,
+  chosenStyle: CustomStyleLook | null = null,
+): PublicPage {
   if (!search.has(DRAFT_PARAM)) return page;
   const saved = savedFields(page);
   const draft: Record<DraftField, string> = { ...saved };
   for (const field of DRAFT_FIELDS) {
     // Un checkbox sin marcar no viaja: sin `showHandle` en el borrador, es "no".
     draft[field] = search.get(field) ?? (field === "showHandle" ? "" : saved[field]);
+  }
+  let { customStyle } = page;
+  if (chosenStyle) {
+    customStyle = chosenStyle;
+    draft.theme = chosenStyle.base;
+  } else if (isAvailableTheme(draft.theme) && search.has("theme")) {
+    customStyle = null;
   }
 
   const parse = (values: Record<DraftField, string>) =>
@@ -72,7 +98,7 @@ export function withDraft(page: PublicPage, search: URLSearchParams): PublicPage
     }
     parsed = parse(draft);
   }
-  return parsed.ok ? { ...page, ...parsed.value } : page;
+  return parsed.ok ? { ...page, ...parsed.value, customStyle } : page;
 }
 
 /**

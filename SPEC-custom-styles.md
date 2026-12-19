@@ -123,6 +123,8 @@ Tabla `public.custom_styles`:
   con el mismo esquema que al guardar. Lo inválido se ignora.
 - **Página → Estilo:** primero aparece la fila "Mis estilos" (con "Crear estilo" al final) y después
   las familias de hoy. Elegir uno propio guarda `custom_style_id` y deja `theme` en su base.
+  El acento, la forma y la tipografía los define ese estilo: se ocultan y un aviso lleva a editarlo.
+  Elegir una variante lo quita y los vuelve a mostrar.
 - **Idempotencia:**
   - crear lleva un id generado en el cliente, así un doble clic no crea dos;
   - borrar es idempotente;

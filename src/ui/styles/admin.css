@@ -2286,6 +2286,32 @@
   opacity: 0.55;
 }
 
+/* "Crear estilo", al final de la fila de "Mis estilos". */
+.field .theme-option-new {
+  align-content: center;
+  justify-items: center;
+  min-height: 7rem;
+  border-style: dashed;
+  color: var(--color-fg);
+  text-align: center;
+  text-decoration: none;
+}
+
+.theme-option-new span {
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.own-style-note {
+  margin-top: var(--space-4);
+}
+
+/* Lo que define un estilo propio no se elige en Página. */
+.admin-form .field[data-variant-only][hidden],
+.section-shortcuts a[hidden] {
+  display: none;
+}
+
 /* Opciones que el estilo elegido no admite (src/ui/scripts/theme-options.ts). */
 .field .choice[hidden],
 .field .accent-option[hidden] {

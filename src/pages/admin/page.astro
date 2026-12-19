@@ -4,6 +4,8 @@
 import { actions } from "astro:actions";
 import { Font } from "astro:assets";
 
+import { listStyles } from "@/application/styles/list-styles";
+import { CUSTOM_STYLE_LIMIT, customStyleCss } from "@/domain/custom-style";
 import { ACCENTS, BIO_MAX_LENGTH, COLOR_MODES, LINK_SHAPES, NAME_FONTS } from "@/domain/page";
 import {
   effectiveAppearance,
@@ -14,6 +16,7 @@ import {
   THEMES,
 } from "@/domain/theme";
 import { THEME_STYLESHEETS } from "@/ui/styles/themes";
+import { uncachedStyleHash } from "@/ui/styles/themes/inline";
 import ThemeSample from "@/ui/components/admin/ThemeSample.astro";
 import { FAMILY_NAMES, FONT_NAMES, SHAPE_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
 import { loadWorkspace } from "@/ui/admin/workspace";
@@ -28,7 +31,19 @@ if (saved?.data?.ok) return Astro.redirect("/admin/page?guardado", 303);
 const avatarRemoved = Astro.getActionResult(actions.pages.removeAvatar);
 if (avatarRemoved?.data?.ok) return Astro.redirect("/admin/page?sin-avatar", 303);
 
-const { pages, currentPage, account, panelMode } = await loadWorkspace(Astro);
+const { repositories, pages, currentPage, account, panelMode } = await loadWorkspace(Astro);
+let styles: Awaited<ReturnType<ReturnType<typeof listStyles>>> = [];
+let stylesFailed = false;
+try {
+  styles = await listStyles({ styles: repositories.styles })();
+} catch (error) {
+  console.error("página: no se pudieron leer los estilos propios", error);
+  stylesFailed = true;
+}
+// Los tokens de cada miniatura van en línea, con su hash en la CSP.
+for (const style of styles) {
+  Astro.csp?.insertStyleHash(uncachedStyleHash(customStyleCss(style.id, style)));
+}
 const failure = saved?.data && !saved.data.ok ? saved.data : null;
 const fields = failure?.fields ?? {};
 // Si falló, se muestra lo que se envió; si no, lo guardado.
@@ -37,7 +52,8 @@ const values = {
   bio: failure ? (failure.values["bio"] ?? "") : (currentPage?.bio ?? ""),
   showHandle: failure ? failure.values["showHandle"] === "on" : (currentPage?.showHandle ?? true),
   colorMode: failure?.values["colorMode"] ?? currentPage?.colorMode ?? "auto",
-  theme: failure?.values["theme"] ?? currentPage?.theme ?? "tecnico",
+  // Una variante o el id de un estilo propio: es un solo grupo de opciones.
+  theme: failure?.values["theme"] ?? currentPage?.customStyleId ?? currentPage?.theme ?? "tecnico",
   accent: failure?.values["accent"] ?? currentPage?.accent ?? "hueso",
   linkShape: failure?.values["linkShape"] ?? currentPage?.linkShape ?? "rows",
   nameFont: failure?.values["nameFont"] ?? currentPage?.nameFont ?? "bricolage",
@@ -91,7 +107,11 @@ const ACCENT_NAMES: Record<string, string> = {
 // elige (src/ui/scripts/theme-options.ts). Queda marcado lo que la página usa
 // de verdad, y lo que eligió el dueño viaja en el formulario para recuperarlo
 // si vuelve a un estilo que lo admite.
-const chosenTheme: Theme = isAvailableTheme(values.theme) ? values.theme : "tecnico";
+// Un estilo propio define los tres: en vez de las opciones va un aviso.
+const ownStyle = styles.find((style) => style.id === values.theme);
+const chosenTheme: Theme =
+  ownStyle?.base ??
+  (isAvailableTheme(values.theme) ? values.theme : (currentPage?.theme ?? "tecnico"));
 const themeRules = THEME_RULES[chosenTheme];
 /** El valor si está en la lista; si no (un formulario alterado), el de respaldo. */
 const oneOf = <T extends string>(list: readonly T[], value: string, fallback: T): T =>
@@ -119,6 +139,9 @@ const effective = effectiveAppearance(chosenTheme, {
     {Object.values(THEME_STYLESHEETS).map((href) => (
       <link rel="stylesheet" href={href} />
     ))}
+    {styles.map((style) => (
+      <style is:inline set:html={customStyleCss(style.id, style)} />
+    ))}
     <Font cssVariable="--font-fraunces" />
     <Font cssVariable="--font-nunito" />
     <Font cssVariable="--font-space-mono" />
@@ -140,9 +163,15 @@ const effective = effectiveAppearance(chosenTheme, {
           <a href="#perfil">Perfil</a>
           <a href="#estilo">Estilo</a>
           <a href="#modo">Modo</a>
-          <a href="#acento">Color</a>
-          <a href="#forma">Forma</a>
-          <a href="#letra">Letra</a>
+          <a href="#acento" data-variant-only hidden={ownStyle !== undefined}>
+            Color
+          </a>
+          <a href="#forma" data-variant-only hidden={ownStyle !== undefined}>
+            Forma
+          </a>
+          <a href="#letra" data-variant-only hidden={ownStyle !== undefined}>
+            Letra
+          </a>
         </nav>
         <section
           class="avatar-editor"
@@ -322,6 +351,44 @@ const effective = effectiveAppearance(chosenTheme, {
               Cada estilo trae sus colores, su tipografía y su forma. Al elegirlo, los ajustes de
               abajo muestran lo que admite.
             </p>
+            <div class="theme-family">
+              <p class="theme-family-name">
+                Mis estilos
+                <span>Con tus colores, tu tipografía y tu forma.</span>
+              </p>
+              {stylesFailed && (
+                <p class="field-error">No pudimos leer tus estilos. Probá de nuevo en un rato.</p>
+              )}
+              <div class="theme-options">
+                {styles.map((style) => (
+                  <label class="theme-option">
+                    <input
+                      type="radio"
+                      name="theme"
+                      value={style.id}
+                      checked={values.theme === style.id}
+                    />
+                    <ThemeSample
+                      theme={style.base}
+                      mode={values.colorMode}
+                      initial={initialOf(values.displayName || "P")}
+                      customStyleId={style.id}
+                    />
+                    <span class="choice-name">{style.name}</span>
+                    <span class="choice-hint">
+                      Base: {THEME_NAMES[style.base].name}
+                      {!style.meetsAaa && ". Contraste bajo"}
+                    </span>
+                  </label>
+                ))}
+                {!stylesFailed && styles.length < CUSTOM_STYLE_LIMIT && (
+                  <a class="theme-option theme-option-new" href="/admin/estilos/nuevo">
+                    <span aria-hidden="true">+</span>
+                    Crear estilo
+                  </a>
+                )}
+              </div>
+            </div>
             {THEME_FAMILIES.map((family) => (
               <div class="theme-family">
                 <p class="theme-family-name">
@@ -358,6 +425,16 @@ const effective = effectiveAppearance(chosenTheme, {
               </div>
             ))}
             {fields.theme && <p class="field-error">{fields.theme}</p>}
+            {styles.map((style) => (
+              <p
+                class="field-hint own-style-note"
+                data-own-style-note={style.id}
+                hidden={ownStyle?.id !== style.id}
+              >
+                El acento, la forma y la tipografía los define «{style.name}».{" "}
+                <a href={`/admin/estilos/${style.id}`}>Editar este estilo</a>
+              </p>
+            ))}
           </fieldset>
 
           {/*
@@ -386,7 +463,13 @@ const effective = effectiveAppearance(chosenTheme, {
             {fields.colorMode && <p class="field-error">{fields.colorMode}</p>}
           </fieldset>
 
-          <fieldset class="field choice-group" aria-describedby="accent-hint" id="acento">
+          <fieldset
+            class="field choice-group"
+            aria-describedby="accent-hint"
+            id="acento"
+            data-variant-only
+            hidden={ownStyle !== undefined}
+          >
             <legend>Acento</legend>
             <p class="field-hint" id="accent-hint">
               El color del hilo, los jacks y los títulos de sección. Cada uno tiene su tono para
@@ -413,7 +496,12 @@ const effective = effectiveAppearance(chosenTheme, {
             {fields.accent && <p class="field-error">{fields.accent}</p>}
           </fieldset>
 
-          <fieldset class="field choice-group" id="forma">
+          <fieldset
+            class="field choice-group"
+            id="forma"
+            data-variant-only
+            hidden={ownStyle !== undefined}
+          >
             <legend>Forma de los links</legend>
             <div class="option-tiles">
               {LINK_SHAPES.map((shape) => (
@@ -439,7 +527,13 @@ const effective = effectiveAppearance(chosenTheme, {
             {fields.linkShape && <p class="field-error">{fields.linkShape}</p>}
           </fieldset>
 
-          <fieldset class="field choice-group" aria-describedby="name-font-hint" id="letra">
+          <fieldset
+            class="field choice-group"
+            aria-describedby="name-font-hint"
+            id="letra"
+            data-variant-only
+            hidden={ownStyle !== undefined}
+          >
             <legend>Tipografía de los nombres</legend>
             <p class="field-hint" id="name-font-hint">
               Para tu nombre, los títulos de sección y los nombres de los links.
