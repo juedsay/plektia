@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_RADIUS } from "@/domain/custom-style";
+import { BackgroundsSchema, MAX_RADIUS } from "@/domain/custom-style";
 import { LINK_SHAPES, NAME_FONTS } from "@/domain/page";
 
 // Los tokens de un estilo propio como están en la base (jsonb, sin tipo en
@@ -20,4 +20,5 @@ export const StyleTokensSchema = z.strictObject({
   nameFont: z.enum(NAME_FONTS),
   linkShape: z.enum(LINK_SHAPES),
   radius: z.number().int().min(0).max(MAX_RADIUS),
+  backgrounds: BackgroundsSchema.exactOptional(),
 });

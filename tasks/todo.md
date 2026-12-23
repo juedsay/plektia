@@ -649,7 +649,7 @@
   - Base `liso` (dominio, enum, hoja de estilo) y "Desde cero" elegido de entrada en "Crear estilo".
   - `liso` no se ofrece en Página ni se guarda en `pages.theme`; borrar el estilo vuelve a la variante anterior.
   - **Aceptación:** criterios 1 y 7.
-- [ ] **Tarea 40b: El formato de los fondos** · M · Deps: 40a
+- [x] **Tarea 40b: El formato de los fondos** · M · Deps: 40a
   - `backgrounds` opcional en el dominio y en el check de la base; contraste del peor caso con velo, igual en los dos lados.
   - **Aceptación:** los estilos guardados siguen válidos; dominio y base coinciden.
 - [ ] **Tarea 40c: Fondos de color** · M · Deps: 40b
@@ -657,6 +657,7 @@
   - **Aceptación:** criterios 2 y 3, con colores.
 - [ ] **Tarea 40d: Guardar y servir imágenes** · M · Deps: 40b
   - `style_images`, bucket, validación, ruta `/style-backgrounds/…`, tope de 30 y borrado de las que nadie usa.
+  - El formato ya acepta ids de imagen (40b): al sumar el trigger de dueño, sacar de los estilos guardados los que no existan.
   - **Aceptación:** criterio 5.
 - [ ] **Tarea 40e: Fondos con imagen** · M · Deps: 40c, 40d
   - Subir, otra para oscuro, cubrir o mosaico, y velo con aviso. Texto de privacidad.

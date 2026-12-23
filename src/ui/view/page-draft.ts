@@ -6,6 +6,7 @@ import type { PublicPage } from "@/application/ports/public-page-reader";
 import {
   type CustomStyleLook,
   parseStyleSettings,
+  settingsOf,
   type StyleSettings,
 } from "@/domain/custom-style";
 import { COLOR_MODES, parsePageSettings, type PageSettings } from "@/domain/page";
@@ -139,7 +140,9 @@ export function sentStyleSettings(
   sent: Readonly<Record<string, string>>,
 ): StyleSettings {
   const parsed = parseStyleSettings(base, settingsFromFields(sent));
-  if (parsed.ok) return parsed.value;
+  // El formulario no manda los fondos: siguen siendo los guardados.
+  const withSavedBackgrounds = (settings: StyleSettings) => settingsOf({ ...saved, ...settings });
+  if (parsed.ok) return withSavedBackgrounds(parsed.value);
   const savedFields: Record<string, string> = {
     nameFont: saved.nameFont,
     linkShape: saved.linkShape,
@@ -156,5 +159,5 @@ export function sentStyleSettings(
     if (value !== undefined) repaired[field] = value;
   }
   const again = parseStyleSettings(base, settingsFromFields(repaired));
-  return again.ok ? again.value : saved;
+  return again.ok ? withSavedBackgrounds(again.value) : saved;
 }

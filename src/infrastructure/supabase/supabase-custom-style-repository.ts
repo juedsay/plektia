@@ -6,10 +6,15 @@ import type {
   CustomStyleWriter,
 } from "@/application/ports/custom-style-repository";
 import type { WriteError } from "@/application/ports/link-repository";
-import type { CustomStyleTokens, StyleSettings } from "@/domain/custom-style";
+import { settingsOf, type CustomStyleTokens, type StyleSettings } from "@/domain/custom-style";
 import { err, ok, type Result } from "@/domain/result";
 import { StyleTokensSchema } from "@/infrastructure/supabase/custom-style-tokens";
-import type { Database, Tables, TablesUpdate } from "@/infrastructure/supabase/database.types";
+import type {
+  Database,
+  Json,
+  Tables,
+  TablesUpdate,
+} from "@/infrastructure/supabase/database.types";
 import { unexpectedDatabaseError, writeFailure } from "@/infrastructure/supabase/write-errors";
 
 type StyleRow = Pick<
@@ -46,14 +51,13 @@ export class SupabaseCustomStyleRepository implements CustomStyleReader, CustomS
     style: CustomStyleTokens,
     id?: string,
   ): Promise<Result<CustomStyle, WriteError>> {
-    const { name, base, colors, nameFont, linkShape, radius } = style;
     const { data, error } = await this.client
       .from("custom_styles")
       .insert({
         ...(id === undefined ? {} : { id }),
-        name,
-        base,
-        tokens: { colors, nameFont, linkShape, radius },
+        name: style.name,
+        base: style.base,
+        tokens: tokensOf(style),
       })
       .select(STYLE_COLUMNS)
       .single();
@@ -67,9 +71,9 @@ export class SupabaseCustomStyleRepository implements CustomStyleReader, CustomS
   updateSettings(
     id: string,
     version: number,
-    { colors, nameFont, linkShape, radius }: StyleSettings,
+    settings: StyleSettings,
   ): Promise<Result<CustomStyle, WriteError>> {
-    return this.update(id, version, { tokens: { colors, nameFont, linkShape, radius } });
+    return this.update(id, version, { tokens: tokensOf(settings) });
   }
 
   async deleteStyle(id: string, version: number): Promise<Result<void, WriteError>> {
@@ -112,6 +116,11 @@ export class SupabaseCustomStyleRepository implements CustomStyleReader, CustomS
     if (error) throw unexpectedDatabaseError("custom-styles", error);
     return data ? "conflict" : "not_found";
   }
+}
+
+/** Los ajustes, como los pide el tipo de una columna `jsonb`. */
+function tokensOf(settings: StyleSettings): NonNullable<Json> {
+  return settingsOf(settings) as unknown as NonNullable<Json>;
 }
 
 function toCustomStyle(row: StyleRow): CustomStyle {

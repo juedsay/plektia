@@ -179,6 +179,40 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
     expect(await update({ ...input, radius: 8 })).toEqual({ ok: false, error: "conflict" });
   });
 
+  it("guarda los fondos, los duplica, los conserva si no vienen y los saca con `null`", async () => {
+    const created = await repo.createStyle(startingStyle("liso", "Con fondos"));
+    if (!created.ok) throw new Error("no se creó");
+    const { id, colors, nameFont, linkShape, radius } = created.value;
+    const input = { id, colors, nameFont, linkShape, radius };
+    const empty = { color: null, image: null };
+    const backgrounds = {
+      scope: "zones",
+      header: { color: { dark: "#101010", light: "#fafafa" }, image: null },
+      body: empty,
+      footer: empty,
+    };
+    const update = updateStyle({ styles: repo, cache: new RecordingPageCache() });
+    // Dos veces: repetir el pedido no cambia nada.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await update({ ...input, version: 1, backgrounds })).toMatchObject({
+        ok: true,
+        value: { backgrounds, meetsAaa: true, version: 2 },
+      });
+    }
+    expect(
+      await duplicateStyle({ styles: repo })({
+        id: "c0ffee00-0000-4000-8000-0000000000c7",
+        sourceId: id,
+      }),
+    ).toMatchObject({ ok: true, value: { backgrounds, meetsAaa: true } });
+    expect(await update({ ...input, version: 2, radius: 4 })).toMatchObject({
+      ok: true,
+      value: { backgrounds, radius: 4 },
+    });
+    const removed = await update({ ...input, version: 3, backgrounds: null });
+    expect(removed.ok && "backgrounds" in removed.value).toBe(false);
+  });
+
   it("no edita el estilo de otra cuenta", async () => {
     const { colors, nameFont, linkShape, radius } = startingStyle("punto", "Ajeno");
     expect(
