@@ -11,6 +11,14 @@ describe("WorkerPageCache", () => {
     expect(purge).toHaveBeenCalledWith({ tags: ["profile:juedsay"] });
   });
 
+  it("purga los dos tamaños de una imagen de fondo borrada", async () => {
+    const purge = succeeds();
+    await new WorkerPageCache(purge).purgeStyleImage("1a9e0000-0000-4000-8000-000000000001");
+    expect(purge).toHaveBeenCalledWith({
+      tags: ["style-image:1a9e0000-0000-4000-8000-000000000001"],
+    });
+  });
+
   it("purga las páginas del sitio", async () => {
     const purge = succeeds();
     await new WorkerPageCache(purge).purgeSite();

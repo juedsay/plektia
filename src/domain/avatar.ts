@@ -226,22 +226,33 @@ function readJpeg(bytes: Uint8Array): Result<Dimensions, AvatarError> {
 
 /**
  * Valida una imagen ya re-codificada en el navegador: peso, WebP o JPEG de verdad
- * (por su estructura), quieta, sin metadatos, sin bytes de más y del tamaño
- * exacto. La usan el avatar y la vista previa de un artículo (SPEC-link-form).
+ * (por su estructura), quieta, sin metadatos y sin bytes de más. Las medidas las
+ * mira quien la llama.
+ */
+export function inspectAnyStillImage(
+  bytes: Uint8Array,
+  maxBytes: number,
+): Result<InspectedAvatar, AvatarError> {
+  if (bytes.length > maxBytes) return err("too_large");
+  const format: AvatarFormat | null = isWebp(bytes) ? "webp" : isJpeg(bytes) ? "jpeg" : null;
+  if (!format) return err("not_an_image");
+  const read = format === "webp" ? readWebp(bytes) : readJpeg(bytes);
+  return read.ok ? ok({ format, ...read.value }) : read;
+}
+
+/**
+ * La misma validación, con el tamaño exacto. La usan el avatar y la vista previa
+ * de un artículo (SPEC-link-form).
  */
 export function inspectStillImage(
   bytes: Uint8Array,
   expected: { readonly width: number; readonly height: number; readonly maxBytes: number },
 ): Result<InspectedAvatar, AvatarError> {
-  if (bytes.length > expected.maxBytes) return err("too_large");
-  const format: AvatarFormat | null = isWebp(bytes) ? "webp" : isJpeg(bytes) ? "jpeg" : null;
-  if (!format) return err("not_an_image");
-  const read = format === "webp" ? readWebp(bytes) : readJpeg(bytes);
-  if (!read.ok) return read;
-  if (read.value.width !== expected.width || read.value.height !== expected.height) {
-    return err("wrong_dimensions");
-  }
-  return ok({ format, ...read.value });
+  const image = inspectAnyStillImage(bytes, expected.maxBytes);
+  if (!image.ok) return image;
+  return image.value.width === expected.width && image.value.height === expected.height
+    ? image
+    : err("wrong_dimensions");
 }
 
 /** Valida un avatar: una imagen quieta de 512 × 512 y hasta 200 KB. */

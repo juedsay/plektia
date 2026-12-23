@@ -9,6 +9,11 @@ export class RecordingPageCache implements PageCache {
     return Promise.resolve();
   }
 
+  purgeStyleImage(imageId: string): Promise<void> {
+    this.purged.push(`style-image:${imageId}`);
+    return Promise.resolve();
+  }
+
   purgeSite(): Promise<void> {
     this.purged.push("site");
     return Promise.resolve();

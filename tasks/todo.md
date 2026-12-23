@@ -655,9 +655,11 @@
 - [x] **Tarea 40c: Fondos de color** · M · Deps: 40b
   - Página pública por zonas y su editor, con vista previa.
   - **Aceptación:** criterios 2 y 3, con colores.
-- [ ] **Tarea 40d: Guardar y servir imágenes** · M · Deps: 40b
+- [x] **Tarea 40d: Guardar y servir imágenes** · M · Deps: 40b
   - `style_images`, bucket, validación, ruta `/style-backgrounds/…`, tope de 30 y borrado de las que nadie usa.
   - El formato ya acepta ids de imagen (40b): al sumar el trigger de dueño, sacar de los estilos guardados los que no existan.
+  - Una imagen sin usar se borra al guardar o borrar el estilo que la tenía; una subida que nunca se
+    guardó, a las 24 horas, cuando la cuenta sube otra. La Action de subida va con la 40e, que es la que la usa.
   - **Aceptación:** criterio 5.
 - [ ] **Tarea 40e: Fondos con imagen** · M · Deps: 40c, 40d
   - Subir, otra para oscuro, cubrir o mosaico, y velo con aviso. Texto de privacidad.

@@ -44,6 +44,14 @@ export function zonesOf(backgrounds: Backgrounds | undefined): readonly Backgrou
     : BACKGROUND_ZONES.map((name) => backgrounds[name]);
 }
 
+/** Los ids de las imágenes que usan unos fondos, sin repetir. */
+export function imageIdsOf(backgrounds: Backgrounds | undefined): readonly string[] {
+  const ids = zonesOf(backgrounds).flatMap(({ image }) =>
+    image ? [image.id, ...(image.darkId ? [image.darkId] : [])] : [],
+  );
+  return [...new Set(ids)];
+}
+
 /** Las zonas del estilo por su nombre: `page`, o las tres. */
 export function areaOf(
   backgrounds: Backgrounds | undefined,

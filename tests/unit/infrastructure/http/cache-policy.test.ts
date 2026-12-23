@@ -53,6 +53,19 @@ describe("cachePolicy", () => {
     expect(get("/link-previews/otra-cosa.svg").cacheControl).toBe("private, no-store");
   });
 
+  it("un fondo se cachea un año, con la etiqueta de su imagen para purgarlo al borrarla", () => {
+    const owner = "22222222-2222-4222-8222-222222222222";
+    const id = "1a9e0000-0000-4000-8000-000000000001";
+    expect(get(`/style-backgrounds/${owner}/${id}-800.webp`)).toEqual({
+      cacheControl: "public, max-age=31536000, immutable",
+      tags: ["style-backgrounds", `style-image:${id}`],
+    });
+    expect(get(`/style-backgrounds/${owner}/${id}-800.webp`, 404).cacheControl).not.toContain(
+      "immutable",
+    );
+    expect(get("/style-backgrounds/otra-cosa.svg").cacheControl).toBe("private, no-store");
+  });
+
   it("el QR de una página se cachea un día con la etiqueta del perfil", () => {
     expect(get("/JuedSay/qr.svg")).toEqual({
       cacheControl: "public, max-age=86400",

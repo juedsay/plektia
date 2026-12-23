@@ -13,6 +13,8 @@ import type { Database } from "@/infrastructure/supabase/database.types";
 import { SupabaseCustomStyleRepository } from "@/infrastructure/supabase/supabase-custom-style-repository";
 import { SupabasePageRepository } from "@/infrastructure/supabase/supabase-page-repository";
 
+import { InMemoryAvatarStorage } from "../unit/application/fakes/in-memory-avatar-storage";
+import { InMemoryStyleImageRepository } from "../unit/application/fakes/in-memory-style-image-repository";
 import { RecordingPageCache } from "../unit/application/fakes/recording-page-cache";
 import { clientFor } from "./session-client";
 
@@ -24,6 +26,9 @@ const MEMBER_STYLE_ID = "c5000000-0000-4000-8000-0000000000d1";
 
 let ownerClient: SupabaseClient<Database>;
 let repo: SupabaseCustomStyleRepository;
+// Sin imágenes: las prueba supabase-style-image-repository.test.ts.
+const images = new InMemoryStyleImageRepository();
+const files = new InMemoryAvatarStorage();
 
 /** El owner no tiene estilos en el seed. */
 async function removeOwnerStyles(): Promise<void> {
@@ -155,7 +160,7 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
       });
     }
 
-    const remove = deleteStyle({ styles: repo, cache: new RecordingPageCache() });
+    const remove = deleteStyle({ styles: repo, images, files, cache: new RecordingPageCache() });
     expect(await remove({ id: copyId, version: 1 })).toEqual({ ok: false, error: "conflict" });
     for (let attempt = 0; attempt < 2; attempt++) {
       expect(await remove({ id: copyId, version: 2 })).toMatchObject({ ok: true });
@@ -169,7 +174,7 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
     const { id, version, colors, nameFont, linkShape } = created.value;
     const dark = { ...colors.dark, fg: "#777777" };
     const input = { id, version, colors: { ...colors, dark }, nameFont, linkShape, radius: 4 };
-    const update = updateStyle({ styles: repo, cache: new RecordingPageCache() });
+    const update = updateStyle({ styles: repo, images, files, cache: new RecordingPageCache() });
     for (let attempt = 0; attempt < 2; attempt++) {
       expect(await update(input)).toMatchObject({
         ok: true,
@@ -191,7 +196,7 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
       body: empty,
       footer: empty,
     };
-    const update = updateStyle({ styles: repo, cache: new RecordingPageCache() });
+    const update = updateStyle({ styles: repo, images, files, cache: new RecordingPageCache() });
     // Dos veces: repetir el pedido no cambia nada.
     for (let attempt = 0; attempt < 2; attempt++) {
       expect(await update({ ...input, version: 1, backgrounds })).toMatchObject({
