@@ -7,14 +7,24 @@ import { Font } from "astro:assets";
 
 import { listStyles } from "@/application/styles/list-styles";
 import { contrastReport, MAX_RADIUS } from "@/domain/custom-style";
+import type { BackgroundArea } from "@/domain/style-backgrounds";
 import { STYLE_COLOR_NAMES, STYLE_MODES, type StyleColorName } from "@/domain/style-colors";
 import { STYLE_BASE_RULES } from "@/domain/theme";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import Alert from "@/ui/components/Alert.astro";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
-import { contrastSummary, issueText } from "@/ui/view/contrast-text";
+import { backgroundWarning, contrastSummary, issueText } from "@/ui/view/contrast-text";
 import { sentStyleSettings } from "@/ui/view/page-draft";
-import { colorField, stylePreviewUrl } from "@/ui/view/style-draft";
+import {
+  BACKGROUND_AREAS,
+  BACKGROUND_SCOPES,
+  backgroundField,
+  backgroundFields,
+  colorField,
+  ownColorField,
+  SCOPE_FIELD,
+  stylePreviewUrl,
+} from "@/ui/view/style-draft";
 import { baseLabel, FONT_NAMES, SHAPE_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
 
 const switched = Astro.getActionResult(actions.pages.select);
@@ -57,6 +67,15 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
   accent: { name: "Acento", hint: "Los detalles propios del estilo y los títulos de sección." },
   live: { name: "En vivo", hint: "El aviso de que estás transmitiendo." },
 };
+
+const backgrounds = shown ? backgroundFields(shown) : {};
+const SCOPE_NAMES = { style: "Ninguno", page: "Página", zones: "Por zonas" } as const;
+const AREA_LABELS: Readonly<Record<BackgroundArea, { name: string; hint: string }>> = {
+  page: { name: "Toda la página", hint: "" },
+  header: { name: "Encabezado", hint: "La barra de arriba, tu foto, el nombre y la bio." },
+  body: { name: "Cuerpo", hint: "Los atajos, los destacados y los links." },
+  footer: { name: "Pie", hint: "El final de la página." },
+};
 ---
 
 <AdminLayout
@@ -95,6 +114,7 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
       <div class="workspace-editor" id="panel-ajustes">
         <nav class="section-shortcuts" aria-label="Partes de la pantalla" data-section-shortcuts>
           <a href="#colores">Colores</a>
+          <a href="#fondos">Fondos</a>
           <a href="#letra">Letra</a>
           <a href="#forma">Forma</a>
           <a href="#redondeo">Redondeo</a>
@@ -218,6 +238,100 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
             ))}
           </section>
 
+          <fieldset
+            class="field choice-group style-backgrounds"
+            aria-describedby="backgrounds-hint"
+            id="fondos"
+          >
+            <legend>Fondos</legend>
+            <p class="field-hint" id="backgrounds-hint">
+              Otro color detrás de toda la página, o uno para cada zona. Los textos siguen con los
+              colores de arriba.
+            </p>
+            <div class="segmented">
+              {BACKGROUND_SCOPES.map((scope) => (
+                <label class="segmented-option">
+                  <input
+                    type="radio"
+                    name={SCOPE_FIELD}
+                    value={scope}
+                    checked={backgrounds[SCOPE_FIELD] === scope}
+                  />
+                  <span>{SCOPE_NAMES[scope]}</span>
+                </label>
+              ))}
+            </div>
+            {fields[SCOPE_FIELD] && <p class="field-error">{fields[SCOPE_FIELD]}</p>}
+            {BACKGROUND_AREAS.map((area) => (
+              <div class="style-area" data-background-area={area}>
+                {area !== "page" && (
+                  <label class="choice">
+                    <input
+                      type="checkbox"
+                      name={ownColorField(area)}
+                      checked={backgrounds[ownColorField(area)] !== undefined}
+                      data-own-color
+                    />
+                    <span class="choice-name">{AREA_LABELS[area].name}</span>
+                    <span class="choice-hint">{AREA_LABELS[area].hint}</span>
+                  </label>
+                )}
+                <div class="style-area-colors">
+                  {STYLE_MODES.map((mode) => {
+                    const name = backgroundField(area, mode);
+                    const id = `fondo-${area}-${mode}`;
+                    const error = fields[name];
+                    const label = `${AREA_LABELS[area].name}, en modo ${MODE_NAMES[mode].toLowerCase()}`;
+                    const warning = backgroundWarning(
+                      shown.colors[mode],
+                      backgrounds[name] ?? shown.colors[mode].bg,
+                    );
+                    return (
+                      <div class="field style-color" data-background-color={name}>
+                        <label for={id}>
+                          <span class="visually-hidden">{AREA_LABELS[area].name}, en modo </span>
+                          {MODE_NAMES[mode]}
+                        </label>
+                        <div class="style-color-inputs">
+                          <input
+                            type="color"
+                            value={backgrounds[name]}
+                            aria-label={`${label}: elegir en la paleta`}
+                            data-color-picker
+                            hidden
+                          />
+                          <input
+                            id={id}
+                            name={name}
+                            value={sent[name] ?? backgrounds[name]}
+                            maxlength="7"
+                            autocomplete="off"
+                            autocapitalize="none"
+                            spellcheck="false"
+                            aria-invalid={error ? "true" : undefined}
+                            aria-describedby={`${error ? `${id}-error ` : ""}${id}-contrast`}
+                          />
+                        </div>
+                        {error && (
+                          <p class="field-error" id={`${id}-error`}>
+                            {error}
+                          </p>
+                        )}
+                        <p
+                          class="field-error"
+                          id={`${id}-contrast`}
+                          data-background-warning
+                          hidden={!warning}
+                          set:text={warning}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </fieldset>
+
           <fieldset class="field choice-group" aria-describedby="name-font-hint" id="letra">
             <legend>Tipografía de los nombres</legend>
             <p class="field-hint" id="name-font-hint">
@@ -338,6 +452,7 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
               nameFont: shown.nameFont,
               linkShape: shown.linkShape,
               radius: shown.radius,
+              backgrounds: shown.backgrounds,
             },
             "dark",
           )}

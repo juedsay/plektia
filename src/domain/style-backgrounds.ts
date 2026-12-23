@@ -8,6 +8,9 @@ import type { StyleMode } from "@/domain/style-colors";
 export const BACKGROUND_ZONES = ["header", "body", "footer"] as const;
 export type BackgroundZoneName = (typeof BACKGROUND_ZONES)[number];
 
+/** Una zona, o la página entera. */
+export type BackgroundArea = "page" | BackgroundZoneName;
+
 /** La imagen cubre la zona o se repite como mosaico. */
 export const IMAGE_FITS = ["cover", "tile"] as const;
 export type ImageFit = (typeof IMAGE_FITS)[number];
@@ -39,6 +42,25 @@ export function zonesOf(backgrounds: Backgrounds | undefined): readonly Backgrou
   return backgrounds.scope === "page"
     ? [backgrounds.page]
     : BACKGROUND_ZONES.map((name) => backgrounds[name]);
+}
+
+/** Las zonas del estilo por su nombre: `page`, o las tres. */
+export function areaOf(
+  backgrounds: Backgrounds | undefined,
+  area: BackgroundArea,
+): BackgroundZone | null {
+  if (area === "page") return backgrounds?.scope === "page" ? backgrounds.page : null;
+  return backgrounds?.scope === "zones" ? backgrounds[area] : null;
+}
+
+/** El color de arriba de la página en un modo, el que sigue la barra del navegador. */
+export function topColorOf(
+  backgrounds: Backgrounds | undefined,
+  mode: StyleMode,
+  bg: string,
+): string {
+  const top = areaOf(backgrounds, "page") ?? areaOf(backgrounds, "header");
+  return top?.color?.[mode] ?? bg;
 }
 
 function sameZone(first: BackgroundZone, second: BackgroundZone): boolean {

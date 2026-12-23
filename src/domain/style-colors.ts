@@ -274,6 +274,16 @@ export function contrastReport(
   return { meetsAaa: issues.length === 0, issues };
 }
 
+/** El peor contraste de lo que se lee sobre un fondo: el texto, el acento y el en vivo. */
+export function contrastOver(colors: StyleColors, under: string): number {
+  const { fg, accent, live } = colors;
+  const highlighted = highlightOver(accent, under);
+  return Math.min(
+    ...[fg, accent, live].map((top) => contrast(top, under)),
+    ...[fg, live].map((top) => contrast(top, highlighted)),
+  );
+}
+
 /**
  * El velo con el que arranca una imagen: el menor con el que el texto, el acento y
  * el en vivo se leen sobre cualquier foto, en los dos modos. Si ni el color solo
@@ -285,12 +295,9 @@ export function minimumVeil(
 ): number {
   const readable = (veil: number) =>
     STYLE_MODES.every((mode) => {
-      const { bg, fg, accent, live } = colors[mode];
       const image = { id: "", darkId: null, fit: "cover", veil } as const;
-      return zoneBackdrops({ color: zoneColor, image }, mode, bg).every(
-        (under) =>
-          [fg, accent, live].every((top) => contrast(top, under) >= AAA_RATIO) &&
-          [fg, live].every((top) => contrast(top, highlightOver(accent, under)) >= AAA_RATIO),
+      return zoneBackdrops({ color: zoneColor, image }, mode, colors[mode].bg).every(
+        (under) => contrastOver(colors[mode], under) >= AAA_RATIO,
       );
     });
   for (let veil = 0; veil < MAX_VEIL; veil++) if (readable(veil)) return veil;

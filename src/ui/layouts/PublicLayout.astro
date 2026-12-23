@@ -11,7 +11,14 @@ import ShareDialog from "@/ui/components/ShareDialog.astro";
 import Topbar from "@/ui/components/Topbar.astro";
 import type { Accent, ColorMode, NameFont } from "@/domain/page";
 import type { StyleBase } from "@/domain/theme";
-import { customStyleCss, PAGE_CUSTOM_STYLE_ID, type CustomStyleLook } from "@/domain/custom-style";
+import {
+  BACKGROUND_ZONES,
+  customStyleCss,
+  PAGE_CUSTOM_STYLE_ID,
+  topColorOf,
+  type CustomStyleLook,
+  type StyleMode,
+} from "@/domain/custom-style";
 import { styleHash, THEME_INLINE_STYLES, uncachedStyleHash } from "@/ui/styles/themes/inline";
 
 interface Props {
@@ -67,10 +74,15 @@ if (themeStyle) Astro.csp?.insertStyleHash(styleHash(themeStyle));
 // CSP. Lo arma `customStyleCss` con valores validados: ningún texto del dueño.
 const customCss = customStyle ? customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle) : null;
 if (customCss) Astro.csp?.insertStyleHash(uncachedStyleHash(customCss));
-// La barra del navegador acompaña al fondo: el del estilo propio, o el de tokens.css.
+// Con fondos por zonas, cada una ocupa todo el ancho de la ventana (page.css).
+const hasZones = customStyle?.backgrounds?.scope === "zones";
+// La barra del navegador acompaña a lo de arriba de la página: el fondo del estilo
+// propio (o el de su encabezado), o el de tokens.css.
+const topColor = (mode: StyleMode) =>
+  customStyle && topColorOf(customStyle.backgrounds, mode, customStyle.colors[mode].bg);
 const themeColor = {
-  light: customStyle?.colors.light.bg ?? "#f5f4ef",
-  dark: customStyle?.colors.dark.bg ?? "#121315",
+  light: topColor("light") ?? "#f5f4ef",
+  dark: topColor("dark") ?? "#121315",
 };
 // Se comparte la URL canónica (sin query strings); si no hay, la pública indicada
 // o, en último caso, la de la página.
@@ -123,8 +135,10 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
     data-accent={accent}
     data-name-font={nameFont}
     data-custom-style={customCss ? PAGE_CUSTOM_STYLE_ID : undefined}
+    data-zones={hasZones ? "" : undefined}
   >
     <div class:list={["page", { "is-wide": width === "wide" }]}>
+      {hasZones && BACKGROUND_ZONES.map((zone) => <div class="zone-fill" data-zone={zone} />)}
       <Topbar share={share} siteNav={width === "wide"} />
       <main>
         <slot />

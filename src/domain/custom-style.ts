@@ -4,6 +4,8 @@ import { invalidInput, type InvalidInput } from "@/domain/errors";
 import { LINK_SHAPES, NAME_FONTS, type Accent, type LinkShape, type NameFont } from "@/domain/page";
 import { err, ok, type Result } from "@/domain/result";
 import {
+  areaOf,
+  BACKGROUND_ZONES,
   IMAGE_FITS,
   MAX_VEIL,
   sameBackgrounds,
@@ -490,6 +492,32 @@ function declarations(colors: StyleColors, backdrops: readonly string[]): string
 }
 
 /**
+ * Los colores de los fondos. En toda la página, el color reemplaza a `--color-bg`.
+ * Por zonas va uno por zona (sin color propio, el del estilo) y page.css lo pone
+ * como `--color-bg` de esa zona: los anillos y los destacados lo siguen.
+ */
+function backgroundDeclarations(
+  mode: StyleMode,
+  bg: string,
+  backgrounds: Backgrounds | undefined,
+): string {
+  if (!backgrounds) return "";
+  const colors: [name: string, color: string][] =
+    backgrounds.scope === "page"
+      ? [["--color-bg", backgrounds.page.color?.[mode] ?? bg]]
+      : BACKGROUND_ZONES.map((zone) => [
+          `--zone-${zone}`,
+          areaOf(backgrounds, zone)?.color?.[mode] ?? bg,
+        ]);
+  return colors
+    .map(([name, color]) => {
+      if (!HEX.test(color)) throw new Error("estilo propio: fondo inválido");
+      return `${name}:${color};`;
+    })
+    .join("");
+}
+
+/**
  * El CSS de un estilo propio, para ir en línea en la página después de la hoja
  * de su base (con su hash en la CSP). Pisa solo los tokens: la estructura y la
  * pieza firma son las de la base. Vuelve a validar todo: si algo no cumple el
@@ -507,7 +535,8 @@ export function customStyleCss(id: string, style: CustomStyleLook): string {
   if (!checked.success) throw new Error("estilo propio: tokens inválidos");
   const { colors, radius, backgrounds } = checked.data;
   const declared = (mode: StyleMode) =>
-    declarations(colors[mode], backdropsOf(mode, colors[mode], backgrounds));
+    declarations(colors[mode], backdropsOf(mode, colors[mode], backgrounds)) +
+    backgroundDeclarations(mode, colors[mode].bg, backgrounds);
   const selector = `[data-theme][data-custom-style="${id}"]`;
   const light = declared("light");
   return (

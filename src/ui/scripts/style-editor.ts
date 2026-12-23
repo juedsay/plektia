@@ -4,7 +4,9 @@
 // - cada color suma la paleta del navegador, unida a su campo de texto;
 // - el aviso de contraste se actualiza mientras se elige, y "Usar…" pone el tono
 //   más cercano que cumple;
-// - la vista previa muestra el modo (oscuro o claro) que se está editando.
+// - la vista previa muestra el modo (oscuro o claro) que se está editando;
+// - cada fondo propio tiene su paleta y su aviso, y al cambiarlo la vista previa
+//   pasa a su modo.
 import {
   contrastReport,
   readHex,
@@ -14,8 +16,16 @@ import {
   type StyleMode,
 } from "@/domain/style-colors";
 import { connectDraftPreview } from "@/ui/scripts/draft-preview";
-import { contrastSummary, issueText } from "@/ui/view/contrast-text";
-import { colorField, settingsFromFields, stylePreviewUrl } from "@/ui/view/style-draft";
+import { backgroundWarning, contrastSummary, issueText } from "@/ui/view/contrast-text";
+import {
+  BACKGROUND_AREAS,
+  backgroundField,
+  backgroundsFromFields,
+  colorField,
+  isAreaInUse,
+  settingsFromFields,
+  stylePreviewUrl,
+} from "@/ui/view/style-draft";
 
 interface ColorControl {
   readonly text: HTMLInputElement;
@@ -40,6 +50,40 @@ function controlOf(form: HTMLFormElement, mode: StyleMode, color: StyleColorName
   return { text, picker, warning, warningText, fix, valid: picker.defaultValue };
 }
 
+interface BackgroundControl {
+  readonly name: string;
+  readonly mode: StyleMode;
+  readonly text: HTMLInputElement;
+  readonly picker: HTMLInputElement;
+  readonly warning: HTMLElement;
+  valid: string;
+  /** Si su zona está elegida; las otras no se muestran ni cuentan. */
+  readonly inUse: (fields: Readonly<Record<string, string>>) => boolean;
+}
+
+function backgroundControls(form: HTMLFormElement): readonly BackgroundControl[] {
+  return BACKGROUND_AREAS.flatMap((area) =>
+    STYLE_MODES.map((mode) => {
+      const name = backgroundField(area, mode);
+      const root = form.querySelector(`[data-background-color="${name}"]`);
+      const text = root?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+      const picker = root?.querySelector<HTMLInputElement>("[data-color-picker]");
+      const warning = root?.querySelector<HTMLElement>("[data-background-warning]");
+      if (!text || !picker || !warning) throw new Error(`editor de estilos: falta ${name}`);
+      const inUse = (fields: Readonly<Record<string, string>>) => isAreaInUse(area, fields);
+      return { name, mode, text, picker, warning, valid: picker.defaultValue, inUse };
+    }),
+  );
+}
+
+function fieldsOf(form: HTMLFormElement): Record<string, string> {
+  return Object.fromEntries(
+    [...new FormData(form)].filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+}
+
 interface Options {
   /** Carga la URL en el marco (en los tests, se registra). */
   readonly load?: (frame: HTMLIFrameElement, url: string) => void;
@@ -59,6 +103,7 @@ export function connectStyleEditor(
   });
   const controls = { dark: controlsOf("dark"), light: controlsOf("light") };
   const all = STYLE_MODES.flatMap((mode) => STYLE_COLOR_NAMES.map((name) => controls[mode][name]));
+  const backgrounds = backgroundControls(form);
 
   const summary = form.querySelector<HTMLElement>("[data-contrast-summary]");
   const radius = form.querySelector<HTMLInputElement>('[name="radius"]');
@@ -73,7 +118,7 @@ export function connectStyleEditor(
     tabs.get("light")?.getAttribute("aria-selected") === "true" ? "light" : "dark";
 
   const update = () => {
-    for (const control of all) {
+    for (const control of [...all, ...backgrounds]) {
       const color = readHex(control.text.value);
       if (color === null) continue;
       control.valid = color;
@@ -86,7 +131,19 @@ export function connectStyleEditor(
       accent: controls[mode].accent.valid,
       live: controls[mode].live.valid,
     });
-    const report = contrastReport({ dark: colorsOf("dark"), light: colorsOf("light") });
+    const colors = { dark: colorsOf("dark"), light: colorsOf("light") };
+    for (const { mode, valid, warning } of backgrounds) {
+      const text = backgroundWarning(colors[mode], valid);
+      warning.hidden = text === "";
+      warning.textContent = text;
+    }
+    const validBackgrounds = Object.fromEntries(
+      backgrounds.map(({ name, valid }) => [name, valid]),
+    );
+    const report = contrastReport(
+      colors,
+      backgroundsFromFields({ ...fieldsOf(form), ...validBackgrounds }) ?? undefined,
+    );
     for (const mode of STYLE_MODES) {
       const issues = report.issues.filter((issue) => issue.mode === mode);
       for (const name of STYLE_COLOR_NAMES) {
@@ -106,9 +163,9 @@ export function connectStyleEditor(
     if (radius && radiusValue) radiusValue.textContent = `${radius.value} px`;
   };
 
-  const changeColor = (control: ColorControl, color: string) => {
-    control.text.value = color;
-    control.text.dispatchEvent(new Event("input", { bubbles: true }));
+  const changeColor = ({ text }: Pick<ColorControl, "text">, color: string) => {
+    text.value = color;
+    text.dispatchEvent(new Event("input", { bubbles: true }));
   };
   for (const control of all) {
     control.picker.hidden = false;
@@ -121,6 +178,15 @@ export function connectStyleEditor(
       control.text.focus();
     });
   }
+  for (const control of backgrounds) {
+    control.picker.hidden = false;
+    control.picker.addEventListener("input", () => {
+      changeColor(control, control.picker.value);
+    });
+    control.text.addEventListener("input", () => {
+      if (editedMode() !== control.mode) tabs.get(control.mode)?.click();
+    });
+  }
   form.addEventListener("input", update);
   // `reset` corre antes de que el formulario vuelva a sus valores.
   form.addEventListener("reset", () => {
@@ -129,20 +195,17 @@ export function connectStyleEditor(
   update();
 
   // Si el guardado falló por un color del modo claro, se abre esa pestaña.
-  const firstError = form.querySelector('[data-style-color] [aria-invalid="true"]');
-  if (firstError?.getAttribute("name")?.startsWith("colors.light.")) tabs.get("light")?.click();
+  const firstError = form.querySelector('[data-color-picker] ~ [aria-invalid="true"]');
+  if (firstError?.getAttribute("name")?.includes(".light")) tabs.get("light")?.click();
 
   if (!frame) return;
   const base = form.dataset["base"] ?? "";
   const refresh = connectDraftPreview(form, frame, {
     ...options,
     urlOf: () => {
-      if (all.some((control) => readHex(control.text.value) === null)) return null;
-      const fields = Object.fromEntries(
-        [...new FormData(form)].filter(
-          (entry): entry is [string, string] => typeof entry[1] === "string",
-        ),
-      );
+      const fields = fieldsOf(form);
+      const shown = [...all, ...backgrounds.filter((control) => control.inUse(fields))];
+      if (shown.some((control) => readHex(control.text.value) === null)) return null;
       return stylePreviewUrl(base, settingsFromFields(fields), editedMode());
     },
   });

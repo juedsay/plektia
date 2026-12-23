@@ -652,7 +652,7 @@
 - [x] **Tarea 40b: El formato de los fondos** · M · Deps: 40a
   - `backgrounds` opcional en el dominio y en el check de la base; contraste del peor caso con velo, igual en los dos lados.
   - **Aceptación:** los estilos guardados siguen válidos; dominio y base coinciden.
-- [ ] **Tarea 40c: Fondos de color** · M · Deps: 40b
+- [x] **Tarea 40c: Fondos de color** · M · Deps: 40b
   - Página pública por zonas y su editor, con vista previa.
   - **Aceptación:** criterios 2 y 3, con colores.
 - [ ] **Tarea 40d: Guardar y servir imágenes** · M · Deps: 40b
