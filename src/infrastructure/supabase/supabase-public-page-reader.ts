@@ -1,4 +1,4 @@
-import { THEMES } from "@/domain/theme";
+import { STYLE_BASES, THEMES } from "@/domain/theme";
 import { isPreviewImagePath } from "@/domain/link-preview-image";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -57,7 +57,7 @@ const PublicLinkSchema = z.object({
 });
 
 const CustomStyleSchema = z
-  .object({ base: z.enum(THEMES), tokens: StyleTokensSchema })
+  .object({ base: z.enum(STYLE_BASES), tokens: StyleTokensSchema })
   .transform(({ base, tokens }) => ({ base, ...tokens }));
 
 const RowSchema = z.object({

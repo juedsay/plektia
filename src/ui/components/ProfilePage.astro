@@ -8,7 +8,7 @@ import PublicLayout from "@/ui/layouts/PublicLayout.astro";
 import { iconLinksOf, listedLinks, topLinksOf } from "@/ui/view/public-link";
 import { profileJsonLd } from "@/ui/view/seo";
 import { appearanceWithStyle } from "@/domain/custom-style";
-import { THEME_RULES } from "@/domain/theme";
+import { STYLE_BASE_RULES } from "@/domain/theme";
 
 interface Props {
   page: PublicPage;
@@ -23,7 +23,7 @@ const description = page.bio ?? `Todos los links de ${page.displayName} en un so
 // Lo que la variante admite (SPEC-styles): si algo guardado no aplica, se usa lo
 // suyo. Con un estilo propio, la variante es su base (SPEC-custom-styles).
 const appearance = appearanceWithStyle(page, page.customStyle);
-const rules = THEME_RULES[appearance.theme];
+const rules = STYLE_BASE_RULES[appearance.theme];
 // Sumario numera los links de corrido: con más de 99, el folio necesita tres cifras.
 const listedCount =
   page.sections.reduce((total, section) => total + listedLinks(section.links).length, 0) +

@@ -223,6 +223,20 @@ describe("updatePageSettings", () => {
     });
   });
 
+  it("con un estilo desde cero, la página conserva la variante que tenía", async () => {
+    const pageId = await created("primera");
+    const update = updatePageSettings({ pages: repo, styles, cache });
+    await update({ pageId, ...settings, theme: "subte" });
+    const style = await styles.createStyle(startingStyle("liso", "Mío"));
+    if (!style.ok) throw new Error("no se creó el estilo");
+    expect(
+      await update({ pageId, ...settings, theme: style.value.id, customStyleId: style.value.id }),
+    ).toMatchObject({
+      ok: true,
+      value: { customStyleId: style.value.id, theme: "subte", displayName: "Julián" },
+    });
+  });
+
   it("un estilo borrado o de otra cuenta se rechaza junto al campo, sin cambiar nada", async () => {
     const pageId = await created("primera");
     cache.purged.length = 0;

@@ -64,7 +64,7 @@ export class InMemoryPageRepository implements PageReader, PageWriter {
     const index = this.pages.findIndex((page) => page.id === pageId);
     const current = this.pages[index];
     if (!current) return Promise.resolve(err("not_found"));
-    const updated: Page = { ...current, ...settings };
+    const updated: Page = { ...current, ...settings, theme: settings.theme ?? current.theme };
     this.pages[index] = updated;
     return Promise.resolve(ok(updated));
   }

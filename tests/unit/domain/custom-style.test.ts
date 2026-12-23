@@ -19,7 +19,8 @@ import {
   startingStyle,
   type StyleColors,
 } from "@/domain/custom-style";
-import { AVAILABLE_THEMES, THEME_RULES } from "@/domain/theme";
+import { LINK_SHAPES, NAME_FONTS } from "@/domain/page";
+import { STYLE_BASE_RULES, STYLE_BASES, THEME_RULES } from "@/domain/theme";
 
 const ID = "5e000000-0000-4000-8000-0000000000aa";
 
@@ -110,9 +111,9 @@ describe("parseCustomStyle: el formato de un estilo propio", () => {
 });
 
 describe("startingStyle: un estilo nuevo arranca igual que su base", () => {
-  it.each(AVAILABLE_THEMES)("%s", (base) => {
+  it.each(STYLE_BASES)("%s", (base) => {
     const start = startingStyle(base, "Nuevo");
-    const rules = THEME_RULES[base];
+    const rules = STYLE_BASE_RULES[base];
     expect(start).toMatchObject({
       base,
       colors: BASE_STYLE_COLORS[base],
@@ -133,7 +134,7 @@ describe("BASE_STYLE_COLORS coincide con las hojas de las variantes", () => {
     return css.slice(start, css.indexOf("}", start));
   };
 
-  it.each(AVAILABLE_THEMES)("%s", (theme) => {
+  it.each(STYLE_BASES)("%s", (theme) => {
     const file =
       theme === "tecnico" ? "src/ui/styles/tokens.css" : `src/ui/styles/themes/${theme}.css`;
     const css = readFileSync(join(process.cwd(), file), "utf8");
@@ -205,7 +206,7 @@ describe("deriveTokens: los doce tokens de DESIGN.md salen de cinco colores", ()
 });
 
 describe("contrastReport: AAA medido como en theme-tokens.test.ts", () => {
-  it.each(AVAILABLE_THEMES)("los colores de %s cumplen AAA", (theme) => {
+  it.each(STYLE_BASES)("los colores de %s cumplen AAA", (theme) => {
     const report = contrastReport(BASE_STYLE_COLORS[theme]);
     expect(report.issues, JSON.stringify(report.issues)).toEqual([]);
     expect(report.meetsAaa).toBe(true);
@@ -359,6 +360,20 @@ describe("appearanceWithStyle: con un estilo propio, la variante es su base", ()
       linkShape: "pills",
       nameFont: "nunito",
     });
+  });
+
+  it("desde cero: sin variante, con cualquier forma y tipografía", () => {
+    for (const linkShape of LINK_SHAPES) {
+      for (const nameFont of NAME_FONTS) {
+        const style = parseCustomStyle({ ...startingStyle("liso", "Mío"), linkShape, nameFont });
+        if (!style.ok) throw new Error("tendría que ser válido");
+        expect(appearanceWithStyle(page, style.value)).toMatchObject({
+          theme: "liso",
+          linkShape,
+          nameFont,
+        });
+      }
+    }
   });
 
   it("lo que no va con la base se cambia por lo de la base", () => {

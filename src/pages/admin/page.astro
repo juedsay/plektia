@@ -18,7 +18,13 @@ import {
 import { THEME_STYLESHEETS } from "@/ui/styles/themes";
 import { uncachedStyleHash } from "@/ui/styles/themes/inline";
 import ThemeSample from "@/ui/components/admin/ThemeSample.astro";
-import { FAMILY_NAMES, FONT_NAMES, SHAPE_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
+import {
+  baseLabel,
+  FAMILY_NAMES,
+  FONT_NAMES,
+  SHAPE_NAMES,
+  THEME_NAMES,
+} from "@/ui/view/theme-names";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import Alert from "@/ui/components/Alert.astro";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
@@ -110,8 +116,11 @@ const ACCENT_NAMES: Record<string, string> = {
 // Un estilo propio define los tres: en vez de las opciones va un aviso.
 const ownStyle = styles.find((style) => style.id === values.theme);
 const chosenTheme: Theme =
-  ownStyle?.base ??
-  (isAvailableTheme(values.theme) ? values.theme : (currentPage?.theme ?? "tecnico"));
+  [ownStyle?.base, values.theme].find(
+    (theme): theme is Theme => theme !== undefined && isAvailableTheme(theme),
+  ) ??
+  currentPage?.theme ??
+  "tecnico";
 const themeRules = THEME_RULES[chosenTheme];
 /** El valor si está en la lista; si no (un formulario alterado), el de respaldo. */
 const oneOf = <T extends string>(list: readonly T[], value: string, fallback: T): T =>
@@ -376,7 +385,7 @@ const effective = effectiveAppearance(chosenTheme, {
                     />
                     <span class="choice-name">{style.name}</span>
                     <span class="choice-hint">
-                      Base: {THEME_NAMES[style.base].name}
+                      {baseLabel(style.base)}
                       {!style.meetsAaa && ". Contraste bajo"}
                     </span>
                   </label>

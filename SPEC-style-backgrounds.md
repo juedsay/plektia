@@ -3,7 +3,7 @@
 > Extiende [`custom-styles`](SPEC-custom-styles.md): un estilo propio **desde cero** y **fondos** con
 > color o imagen. Va antes de `ai-styles`, porque cambia el formato que la IA tiene que producir.
 > Hereda las convenciones de [`platform`](SPEC-platform.md).
-> Estado: **propuesto (2026-12-23)**, a la espera de aprobación.
+> Estado: **aprobado (2026-12-23)**, con el texto de privacidad.
 
 ## Objetivo
 
@@ -96,7 +96,7 @@ Mismo camino que el avatar:
 - **Preguntar antes:** sumar dependencias o cambiar el texto de privacidad.
 - **Nunca:** aceptar URLs externas, SVG ni CSS, o mostrar en la página pública de quién es el estilo.
 
-### Texto de privacidad a aprobar
+### Texto de privacidad (aprobado, va con la tarea 40e)
 
 > Si subís una imagen de fondo para un estilo, guardamos la imagen re-codificada (sin datos de la
 > cámara ni de ubicación). Cuando ningún estilo tuyo la usa, se borra.

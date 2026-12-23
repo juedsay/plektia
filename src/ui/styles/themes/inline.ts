@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 
-import type { Theme } from "@/domain/theme";
+import type { StyleBase } from "@/domain/theme";
 
 import bitmap from "./bitmap.css?inline";
 import cassette from "./cassette.css?inline";
 import corcho from "./corcho.css?inline";
+import liso from "./liso.css?inline";
 import lomo from "./lomo.css?inline";
 import manual from "./manual.css?inline";
 import pedalera from "./pedalera.css?inline";
@@ -19,12 +20,13 @@ import sumario from "./sumario.css?inline";
 // a propósito: el layout corre mientras Astro ya transmite la respuesta, y un
 // `await` ahí deja el hash afuera de la cabecera en la primera visita.
 // El panel sigue enlazando los archivos (index.ts): ahí se cargan todas juntas.
-export const THEME_INLINE_STYLES: Readonly<Partial<Record<Theme, string>>> = {
+export const THEME_INLINE_STYLES: Readonly<Partial<Record<StyleBase, string>>> = {
   punto,
   bitmap,
   cassette,
   corcho,
   subte,
+  liso,
   lomo,
   manual,
   sumario,

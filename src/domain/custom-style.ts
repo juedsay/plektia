@@ -12,10 +12,17 @@ import {
   type StyleMode,
 } from "@/domain/style-colors";
 import { safeLine, toSafeLine, validate } from "@/domain/text";
-import { effectiveAppearance, isAvailableTheme, THEME_RULES, type Theme } from "@/domain/theme";
+import {
+  effectiveAppearance,
+  isStyleBase,
+  STYLE_BASE_RULES,
+  type StyleBase,
+  type Theme,
+} from "@/domain/theme";
 
 // Un estilo propio (SPEC-custom-styles): una base (una de las diez variantes,
-// que aporta la estructura y su pieza firma) más tokens. No hay CSS escrito por
+// que aporta la estructura y su pieza firma, o `liso` si se crea desde cero) más
+// tokens. No hay CSS escrito por
 // el usuario ni por una IA: el CSS lo arma `customStyleCss` con valores ya
 // validados. Este formato es el que después producen la IA (`ai-styles`) y la
 // copia de un estilo compartido (`style-sharing`), así que no se cambia a la ligera.
@@ -52,15 +59,15 @@ const Colors = z.strictObject(
 );
 
 const StyleName = safeLine("El nombre", NAME_MAX_LENGTH);
-const StyleBase = z
+const BaseSchema = z
   .string({ error: "Elegí un estilo de base." })
-  .refine(isAvailableTheme, { error: "Ese estilo de base no está disponible." });
+  .refine(isStyleBase, { error: "Ese estilo de base no está disponible." });
 
 const CustomStyleSchema = z
   .strictObject(
     {
       name: StyleName,
-      base: StyleBase,
+      base: BaseSchema,
       colors: Colors,
       nameFont: z.enum(NAME_FONTS, { error: "Elegí una de las tipografías de la lista." }),
       linkShape: z.enum(LINK_SHAPES, { error: "Elegí filas, tarjetas o pastillas." }),
@@ -71,8 +78,8 @@ const CustomStyleSchema = z
   // La tipografía y la forma tienen que ser de las que admite la base.
   .superRefine((style, context) => {
     // Con una base inválida ya hay un error en `base`: no hay reglas que mirar.
-    if (!isAvailableTheme(style.base)) return;
-    const rules = THEME_RULES[style.base];
+    if (!isStyleBase(style.base)) return;
+    const rules = STYLE_BASE_RULES[style.base];
     if (!rules.fonts.includes(style.nameFont)) {
       context.addIssue({
         code: "custom",
@@ -93,7 +100,7 @@ const CssInputSchema = z.strictObject({ colors: Colors, radius: Radius });
 
 export interface CustomStyleTokens {
   readonly name: string;
-  readonly base: Theme;
+  readonly base: StyleBase;
   readonly colors: Readonly<Record<StyleMode, StyleColors>>;
   readonly nameFont: (typeof NAME_FONTS)[number];
   readonly linkShape: (typeof LINK_SHAPES)[number];
@@ -122,7 +129,7 @@ export function appearanceWithStyle(
     readonly nameFont: NameFont;
   },
   style: CustomStyleLook | null,
-): { theme: Theme; accent: Accent; linkShape: LinkShape; nameFont: NameFont } {
+): { theme: StyleBase; accent: Accent; linkShape: LinkShape; nameFont: NameFont } {
   if (!style) return { theme: page.theme, ...effectiveAppearance(page.theme, page) };
   return {
     theme: style.base,
@@ -147,177 +154,194 @@ export function parseCustomStyle(raw: unknown): Result<CustomStyleTokens, Invali
 }
 
 /**
- * Los cinco colores de cada variante, en sus dos modos (los mismos de su hoja:
+ * Los cinco colores de cada base, en sus dos modos (los mismos de su hoja:
  * lo verifica tests/unit/domain/custom-style.test.ts). Un estilo nuevo arranca
  * con los de su base.
  */
-export const BASE_STYLE_COLORS: Readonly<Record<Theme, Readonly<Record<StyleMode, StyleColors>>>> =
-  {
-    tecnico: {
-      dark: {
-        bg: "#121315",
-        surface: "#1b1d20",
-        fg: "#f2f2ee",
-        accent: "#f2f2ee",
-        live: "#c6f432",
-      },
-      light: {
-        bg: "#f5f4ef",
-        surface: "#eceae3",
-        fg: "#16171a",
-        accent: "#16171a",
-        live: "#2e5200",
-      },
+export const BASE_STYLE_COLORS: Readonly<
+  Record<StyleBase, Readonly<Record<StyleMode, StyleColors>>>
+> = {
+  tecnico: {
+    dark: {
+      bg: "#121315",
+      surface: "#1b1d20",
+      fg: "#f2f2ee",
+      accent: "#f2f2ee",
+      live: "#c6f432",
     },
-    punto: {
-      dark: {
-        bg: "#1f1813",
-        surface: "#3a2e24",
-        fg: "#f6ecdc",
-        accent: "#ffb294",
-        live: "#b3cdff",
-      },
-      light: {
-        bg: "#efe3cc",
-        surface: "#fffaf1",
-        fg: "#2b2118",
-        accent: "#7a2c12",
-        live: "#1e3a78",
-      },
+    light: {
+      bg: "#f5f4ef",
+      surface: "#eceae3",
+      fg: "#16171a",
+      accent: "#16171a",
+      live: "#2e5200",
     },
-    cassette: {
-      dark: {
-        bg: "#16171b",
-        surface: "#1f2026",
-        fg: "#ecebe4",
-        accent: "#9cc2ff",
-        live: "#ffa49b",
-      },
-      light: {
-        bg: "#fbfbf7",
-        surface: "#ffffff",
-        fg: "#1d2c6b",
-        accent: "#0b4f99",
-        live: "#8c1116",
-      },
+  },
+  punto: {
+    dark: {
+      bg: "#1f1813",
+      surface: "#3a2e24",
+      fg: "#f6ecdc",
+      accent: "#ffb294",
+      live: "#b3cdff",
     },
-    corcho: {
-      dark: {
-        bg: "#241a12",
-        surface: "#33291f",
-        fg: "#f4ead6",
-        accent: "#a9c8ff",
-        live: "#ffd84d",
-      },
-      light: {
-        bg: "#e6cba3",
-        surface: "#fffaee",
-        fg: "#24180e",
-        accent: "#0d2a5c",
-        live: "#3e2a00",
-      },
+    light: {
+      bg: "#efe3cc",
+      surface: "#fffaf1",
+      fg: "#2b2118",
+      accent: "#7a2c12",
+      live: "#1e3a78",
     },
-    subte: {
-      dark: {
-        bg: "#0d1b3d",
-        surface: "#14254f",
-        fg: "#f2efe6",
-        accent: "#ffa39a",
-        live: "#ffd34d",
-      },
-      light: {
-        bg: "#f4f2ec",
-        surface: "#ffffff",
-        fg: "#0d1b3d",
-        accent: "#911f17",
-        live: "#6b3600",
-      },
+  },
+  cassette: {
+    dark: {
+      bg: "#16171b",
+      surface: "#1f2026",
+      fg: "#ecebe4",
+      accent: "#9cc2ff",
+      live: "#ffa49b",
     },
-    pedalera: {
-      dark: {
-        bg: "#121316",
-        surface: "#24262b",
-        fg: "#eef0f3",
-        accent: "#7fd6c4",
-        live: "#ff9a8c",
-      },
-      light: {
-        bg: "#e8e6e1",
-        surface: "#fbfaf7",
-        fg: "#17181b",
-        accent: "#0b4a40",
-        live: "#7a1007",
-      },
+    light: {
+      bg: "#fbfbf7",
+      surface: "#ffffff",
+      fg: "#1d2c6b",
+      accent: "#0b4f99",
+      live: "#8c1116",
     },
-    bitmap: {
-      dark: {
-        bg: "#0e0f13",
-        surface: "#1a1c22",
-        fg: "#f2f3f7",
-        accent: "#8fc1ff",
-        live: "#ff9ecf",
-      },
-      light: {
-        bg: "#f3f3ee",
-        surface: "#ffffff",
-        fg: "#111216",
-        accent: "#0f3f86",
-        live: "#8a0f4f",
-      },
+  },
+  corcho: {
+    dark: {
+      bg: "#241a12",
+      surface: "#33291f",
+      fg: "#f4ead6",
+      accent: "#a9c8ff",
+      live: "#ffd84d",
     },
-    lomo: {
-      dark: {
-        bg: "#17140f",
-        surface: "#211d17",
-        fg: "#efe8da",
-        accent: "#9fc1ec",
-        live: "#ff9d8c",
-      },
-      light: {
-        bg: "#f3efe4",
-        surface: "#faf7ef",
-        fg: "#1f1b16",
-        accent: "#1f3d6b",
-        live: "#8a1f14",
-      },
+    light: {
+      bg: "#e6cba3",
+      surface: "#fffaee",
+      fg: "#24180e",
+      accent: "#0d2a5c",
+      live: "#3e2a00",
     },
-    manual: {
-      dark: {
-        bg: "#16181c",
-        surface: "#20232a",
-        fg: "#eceae4",
-        accent: "#8fb8ff",
-        live: "#ff9a8f",
-      },
-      light: {
-        bg: "#f6f3ea",
-        surface: "#ffffff",
-        fg: "#1a1c20",
-        accent: "#123f86",
-        live: "#850f08",
-      },
+  },
+  subte: {
+    dark: {
+      bg: "#0d1b3d",
+      surface: "#14254f",
+      fg: "#f2efe6",
+      accent: "#ffa39a",
+      live: "#ffd34d",
     },
-    sumario: {
-      dark: {
-        bg: "#141311",
-        surface: "#1f1d1a",
-        fg: "#f1ede4",
-        accent: "#8fb8ff",
-        live: "#ff8d80",
-      },
-      light: {
-        bg: "#fbfaf6",
-        surface: "#ffffff",
-        fg: "#141311",
-        accent: "#123f86",
-        live: "#8a0d07",
-      },
+    light: {
+      bg: "#f4f2ec",
+      surface: "#ffffff",
+      fg: "#0d1b3d",
+      accent: "#911f17",
+      live: "#6b3600",
     },
-  };
+  },
+  pedalera: {
+    dark: {
+      bg: "#121316",
+      surface: "#24262b",
+      fg: "#eef0f3",
+      accent: "#7fd6c4",
+      live: "#ff9a8c",
+    },
+    light: {
+      bg: "#e8e6e1",
+      surface: "#fbfaf7",
+      fg: "#17181b",
+      accent: "#0b4a40",
+      live: "#7a1007",
+    },
+  },
+  bitmap: {
+    dark: {
+      bg: "#0e0f13",
+      surface: "#1a1c22",
+      fg: "#f2f3f7",
+      accent: "#8fc1ff",
+      live: "#ff9ecf",
+    },
+    light: {
+      bg: "#f3f3ee",
+      surface: "#ffffff",
+      fg: "#111216",
+      accent: "#0f3f86",
+      live: "#8a0f4f",
+    },
+  },
+  lomo: {
+    dark: {
+      bg: "#17140f",
+      surface: "#211d17",
+      fg: "#efe8da",
+      accent: "#9fc1ec",
+      live: "#ff9d8c",
+    },
+    light: {
+      bg: "#f3efe4",
+      surface: "#faf7ef",
+      fg: "#1f1b16",
+      accent: "#1f3d6b",
+      live: "#8a1f14",
+    },
+  },
+  manual: {
+    dark: {
+      bg: "#16181c",
+      surface: "#20232a",
+      fg: "#eceae4",
+      accent: "#8fb8ff",
+      live: "#ff9a8f",
+    },
+    light: {
+      bg: "#f6f3ea",
+      surface: "#ffffff",
+      fg: "#1a1c20",
+      accent: "#123f86",
+      live: "#850f08",
+    },
+  },
+  sumario: {
+    dark: {
+      bg: "#141311",
+      surface: "#1f1d1a",
+      fg: "#f1ede4",
+      accent: "#8fb8ff",
+      live: "#ff8d80",
+    },
+    light: {
+      bg: "#fbfaf6",
+      surface: "#ffffff",
+      fg: "#141311",
+      accent: "#123f86",
+      live: "#8a0d07",
+    },
+  },
+  liso: {
+    dark: {
+      bg: "#161616",
+      surface: "#222222",
+      fg: "#f5f5f5",
+      accent: "#f5f5f5",
+      live: "#ffa79d",
+    },
+    light: {
+      bg: "#ffffff",
+      surface: "#f2f2f2",
+      fg: "#1a1a1a",
+      accent: "#1a1a1a",
+      live: "#8a120b",
+    },
+  },
+};
 
 /** Un estilo nuevo: los colores, la tipografía y la forma de su base. */
-export function startingStyle(base: Theme, name: string): CustomStyleTokens {
-  const rules = THEME_RULES[base];
+export function startingStyle(base: StyleBase, name: string): CustomStyleTokens {
+  const rules = STYLE_BASE_RULES[base];
   return {
     name,
     base,
@@ -329,7 +353,10 @@ export function startingStyle(base: Theme, name: string): CustomStyleTokens {
 }
 
 /** "Editar": los ajustes nuevos de un estilo, con las reglas de su base. */
-export function parseStyleSettings(base: Theme, raw: unknown): Result<StyleSettings, InvalidInput> {
+export function parseStyleSettings(
+  base: StyleBase,
+  raw: unknown,
+): Result<StyleSettings, InvalidInput> {
   const given = (typeof raw === "object" ? raw : null) ?? {};
   const read = (field: keyof StyleSettings): unknown =>
     field in given ? (given as Readonly<Record<string, unknown>>)[field] : undefined;
@@ -358,7 +385,7 @@ export function sameSettings(first: StyleSettings, second: StyleSettings): boole
   );
 }
 
-const NewStyleSchema = z.object({ name: StyleName, base: StyleBase });
+const NewStyleSchema = z.object({ name: StyleName, base: BaseSchema });
 
 /** "Crear estilo": con el nombre y la base alcanza; lo demás sale de la base. */
 export function parseNewStyle(raw: unknown): Result<CustomStyleTokens, InvalidInput> {

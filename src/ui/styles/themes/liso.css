@@ -1,0 +1,122 @@
+/*
+ * Liso (SPEC-style-backgrounds): la base de un estilo creado desde cero. Sin
+ * pieza firma, hilo ni marcadores: solo el nombre, las secciones y los links.
+ * No es una variante que se pueda elegir en Página. AAA medido en
+ * tests/unit/ui/theme-tokens.test.ts.
+ */
+[data-theme="liso"] {
+  color-scheme: dark;
+
+  --color-bg: #161616;
+  --color-fg: #f5f5f5;
+  --color-fg-muted: #bdbdbd;
+  --color-line: #4a4a4a;
+  --color-line-soft: #2e2e2e;
+  --color-surface: #222222;
+  --color-live: #ffa79d;
+  --color-live-ink: #161616;
+  --color-accent: var(--accent-on-dark, #f5f5f5);
+  --color-thread: var(--color-accent);
+  --color-thread-twist: #161616;
+  --color-focus: #f5f5f5;
+  --color-selection-bg: #f5f5f5;
+  --color-selection-fg: #161616;
+
+  /* Sin carril de jacks: los links ocupan todo el ancho. */
+  --jack-col: 0px;
+  --radius-md: 12px;
+}
+
+[data-theme="liso"][data-mode="light"] {
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-fg: #1a1a1a;
+  --color-fg-muted: #444444;
+  --color-line: #b8b8b8;
+  --color-line-soft: #dedede;
+  --color-surface: #f2f2f2;
+  --color-live: #8a120b;
+  --color-live-ink: #ffffff;
+  --color-accent: var(--accent-on-light, #1a1a1a);
+  --color-thread: var(--color-accent);
+  --color-thread-twist: #ffffff;
+  --color-focus: #1a1a1a;
+  --color-selection-bg: #1a1a1a;
+  --color-selection-fg: #ffffff;
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme="liso"][data-mode="auto"] {
+    color-scheme: light;
+
+    --color-bg: #ffffff;
+    --color-fg: #1a1a1a;
+    --color-fg-muted: #444444;
+    --color-line: #b8b8b8;
+    --color-line-soft: #dedede;
+    --color-surface: #f2f2f2;
+    --color-live: #8a120b;
+    --color-live-ink: #ffffff;
+    --color-accent: var(--accent-on-light, #1a1a1a);
+    --color-thread: var(--color-accent);
+    --color-thread-twist: #ffffff;
+    --color-focus: #1a1a1a;
+    --color-selection-bg: #1a1a1a;
+    --color-selection-fg: #ffffff;
+  }
+}
+
+/* El único acento de la base; un estilo propio pone el suyo encima. */
+[data-theme="liso"][data-accent="hueso"] {
+  --accent-on-dark: #f5f5f5;
+  --accent-on-light: #1a1a1a;
+}
+
+[data-theme="liso"] .avatar {
+  box-shadow: none;
+}
+
+[data-theme="liso"] .port {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-theme="liso"] .jack {
+  display: none;
+}
+
+/* Sin jack que lata, el en vivo se marca con un punto junto a su texto. */
+[data-theme="liso"] .live-label::before {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--color-live);
+  vertical-align: 0.1em;
+}
+
+[data-theme="liso"] .patchbay:is([data-shape="cards"], [data-shape="pills"]) .is-live .port-body {
+  border-color: var(--color-live);
+}
+
+/* ── Miniatura del panel: dos links sin marcadores ──────────────────────── */
+[data-theme="liso"].theme-sample .theme-sample-avatar {
+  box-shadow: none;
+}
+
+[data-theme="liso"].theme-sample .theme-sample-row {
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  background: var(--color-surface);
+}
+
+[data-theme="liso"].theme-sample .theme-sample-row.is-live {
+  border-color: var(--color-live);
+}
+
+[data-theme="liso"].theme-sample .theme-sample-mark,
+[data-theme="liso"].theme-sample .theme-sample-row + .theme-sample-row::before {
+  display: none;
+}

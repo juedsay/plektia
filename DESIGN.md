@@ -967,6 +967,8 @@ SVG absoluto sobre la patchera, sin eventos de puntero, que nunca mueve el layou
 
 Desde [SPEC-styles](SPEC-styles.md), los cuatro "temas" del contrato de tokens pasaron a ser **familias** (Técnico, Cercano, Enérgico, Editorial) con **variantes** adentro: diez en total, todas construidas. `pages.theme` guarda la variante y es el valor de `data-theme`; la familia y lo que admite cada variante se deducen en `src/domain/theme.ts`. Cada variante tiene su propio motivo y su pieza firma; todas comparten la estructura, el contenido y las clases de los componentes, y redefinen sus marcadores (el jack pasa a ser punto, estación, LED, folio).
 
+Aparte está **Liso** (`liso`, [SPEC-style-backgrounds](SPEC-style-backgrounds.md)): la base de los estilos propios creados desde cero. No es una variante: no se ofrece en Página ni se guarda en `pages.theme`. No tiene pieza firma, hilo ni marcadores, admite las tres formas y las cuatro tipografías, y arranca con neutros que cumplen AAA. El en vivo se marca con un punto junto a su texto.
+
 | Familia | Variante (`data-theme`) | Estado | Pieza firma | Señal en vivo |
 |---|---|---|---|---|
 | Técnico | Patchera (`tecnico`) | construida | Hilo trenzado entre jacks | Jack lima que late |

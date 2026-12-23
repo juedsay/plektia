@@ -69,6 +69,7 @@ test("crear un estilo desde Punto: queda en la lista con los colores de su base"
   await expect(page.getByText("Podés tener hasta 20.")).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await page.getByLabel("Nombre", { exact: true }).fill("Mi lana");
+  await page.getByText("Partir de una plantilla de Plektia").click();
   await page.getByRole("radio", { name: /^Punto/ }).check();
   await page.getByRole("button", { name: "Crear estilo" }).click();
 
@@ -88,6 +89,7 @@ test("crear un estilo desde Punto: queda en la lista con los colores de su base"
 
 test("un nombre vacío se marca junto al campo, sin perder la base elegida", async ({ page }) => {
   await page.goto("/admin/estilos/nuevo");
+  await page.getByText("Partir de una plantilla de Plektia").click();
   await page.getByRole("radio", { name: /^Corcho/ }).check();
   await page.getByRole("button", { name: "Crear estilo" }).click();
   await expect(page.getByText("El nombre no puede estar vacío.")).toBeVisible();
@@ -405,6 +407,7 @@ test("el recorrido completo: crear, editar, usar, verlo en público en claro y o
 
     await page.goto("/admin/estilos/nuevo");
     await page.getByLabel("Nombre", { exact: true }).fill("De punta a punta");
+    await page.getByText("Partir de una plantilla de Plektia").click();
     await page.getByRole("radio", { name: /^Punto/ }).check();
     await page.getByRole("button", { name: "Crear estilo" }).click();
     await expect(page).toHaveURL(/\?creado$/);
@@ -453,6 +456,60 @@ test("el recorrido completo: crear, editar, usar, verlo en público en claro y o
     await expect(publicPage.locator("[data-custom-style]")).toHaveCount(0);
   } finally {
     await visitor.close();
+    await deletePage(pageId);
+  }
+});
+
+test("desde cero: alcanza con el nombre, la página se ve sin adornos y al borrarlo vuelve a su variante", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const pageId = "5a7a0000-0000-4000-8000-0000000000ea";
+  const handle = "e2e-estilo-de-cero";
+  await deletePage(pageId);
+  try {
+    await createPageAs(ACCOUNT, pageId, handle);
+    await workOn(context, baseURL ?? "", pageId);
+    await page.goto("/admin/estilos/nuevo");
+    await expect(page.getByRole("radio", { name: /^Desde cero/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /^Punto/ })).toBeHidden();
+    expect(await violations(page)).toEqual([]);
+    await page.getByLabel("Nombre", { exact: true }).fill("Todo mío");
+    await page.getByRole("button", { name: "Crear estilo" }).click();
+    await expect(page).toHaveURL(/\?creado$/);
+    const card = page.locator(".style-card");
+    await expect(card).toContainText("Desde cero");
+    await expect(card).not.toContainText("Contraste bajo");
+
+    // El editor ofrece todas las formas y tipografías.
+    await page.getByRole("link", { name: "Editar Todo mío" }).click();
+    await expect(page.locator("[name='linkShape']")).toHaveCount(3);
+    await expect(page.locator("[name='nameFont']")).toHaveCount(4);
+    const preview = page.frameLocator("iframe[data-preview-frame]").locator("body");
+    await expect(preview).toHaveAttribute("data-theme", "liso");
+
+    await page.goto("/admin/page");
+    await page.getByRole("radio", { name: /^Todo mío/ }).check();
+    await expect(preview).toHaveAttribute("data-theme", "liso");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+
+    for (const colorScheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(`/${handle}`);
+      await expect(page.locator("body")).toHaveAttribute("data-theme", "liso");
+      await expect(page.locator("svg.thread")).toHaveCount(0);
+      expect(await violations(page)).toEqual([]);
+    }
+
+    await page.goto("/admin/estilos");
+    await card.locator("summary", { hasText: "Borrar" }).click();
+    await card.getByRole("button", { name: "Sí, borrar Todo mío" }).click();
+    await expect(page).toHaveURL(/\?borrado$/);
+    expect(await (await request.get(`/${handle}`)).text()).toContain('data-theme="tecnico"');
+  } finally {
     await deletePage(pageId);
   }
 });

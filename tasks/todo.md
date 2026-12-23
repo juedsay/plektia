@@ -645,7 +645,7 @@
 
 ## F13 · Desde cero y fondos → ENTREGA 10 ([SPEC-style-backgrounds](../SPEC-style-backgrounds.md))
 
-- [ ] **Tarea 40a: Crear un estilo desde cero** · M · Deps: 39h
+- [x] **Tarea 40a: Crear un estilo desde cero** · M · Deps: 39h
   - Base `liso` (dominio, enum, hoja de estilo) y "Desde cero" elegido de entrada en "Crear estilo".
   - `liso` no se ofrece en Página ni se guarda en `pages.theme`; borrar el estilo vuelve a la variante anterior.
   - **Aceptación:** criterios 1 y 7.

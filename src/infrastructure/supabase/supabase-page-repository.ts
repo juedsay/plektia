@@ -90,7 +90,7 @@ export class SupabasePageRepository implements PageReader, PageWriter {
       .update({
         display_name: settings.displayName,
         bio: settings.bio,
-        theme: settings.theme,
+        ...(settings.theme === null ? {} : { theme: settings.theme }),
         color_mode: settings.colorMode,
         accent: settings.accent,
         link_shape: settings.linkShape,

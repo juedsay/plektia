@@ -8,7 +8,7 @@ import { updatePageSettings } from "@/application/pages/update-page-settings";
 import { updateStyle } from "@/application/styles/update-style";
 import { createStyle } from "@/application/styles/create-style";
 import { CUSTOM_STYLE_LIMIT, startingStyle } from "@/domain/custom-style";
-import { THEMES } from "@/domain/theme";
+import { STYLE_BASES } from "@/domain/theme";
 import type { Database } from "@/infrastructure/supabase/database.types";
 import { SupabaseCustomStyleRepository } from "@/infrastructure/supabase/supabase-custom-style-repository";
 import { SupabasePageRepository } from "@/infrastructure/supabase/supabase-page-repository";
@@ -39,12 +39,35 @@ describe("SupabaseCustomStyleRepository contra Supabase local", () => {
   beforeEach(removeOwnerStyles);
   afterAll(removeOwnerStyles);
 
-  it.each(THEMES)("crea desde %s con los valores de esa base, y cumple AAA", async (base) => {
+  it.each(STYLE_BASES)("crea desde %s con los valores de esa base, y cumple AAA", async (base) => {
     const created = await createStyle({ styles: repo })({ name: `Desde ${base}`, base });
     expect(created).toMatchObject({
       ok: true,
       value: { ...startingStyle(base, `Desde ${base}`), meetsAaa: true, version: 1, pages: [] },
     });
+  });
+
+  it("un estilo desde cero no cambia la variante guardada, y la base no acepta `liso` en una página", async () => {
+    const pages = new SupabasePageRepository(ownerClient, OWNER_ID);
+    const page = (await pages.listOwn()).find(({ id }) => id === OWNER_SECOND_PAGE_ID);
+    if (!page) throw new Error("falta la segunda página del owner");
+    const style = await repo.createStyle(startingStyle("liso", "Desde cero"));
+    if (!style.ok) throw new Error("no se creó el estilo");
+    const update = updatePageSettings({ pages, styles: repo, cache: new RecordingPageCache() });
+    const settings = { ...page, bio: page.bio ?? "", pageId: page.id };
+    try {
+      expect(await update({ ...settings, customStyleId: style.value.id })).toMatchObject({
+        ok: true,
+        value: { customStyleId: style.value.id, theme: page.theme },
+      });
+      const forced = await ownerClient
+        .from("pages")
+        .update({ theme: "liso" as "tecnico" })
+        .eq("id", page.id);
+      expect(forced.error).not.toBeNull();
+    } finally {
+      await update({ ...settings, customStyleId: null });
+    }
   });
 
   it("lista solo los propios, del más nuevo al más viejo", async () => {

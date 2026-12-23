@@ -12,7 +12,7 @@ import AdminLayout from "@/ui/layouts/AdminLayout.astro";
 import { THEME_STYLESHEETS } from "@/ui/styles/themes";
 import { uncachedStyleHash } from "@/ui/styles/themes/inline";
 import { initialOf } from "@/ui/view/public-link";
-import { THEME_NAMES } from "@/ui/view/theme-names";
+import { baseLabel } from "@/ui/view/theme-names";
 
 const switched = Astro.getActionResult(actions.pages.select);
 if (switched?.data?.ok) return Astro.redirect("/admin/estilos", 303);
@@ -51,7 +51,7 @@ const errorMessage =
       ? "No se pudo completar. Probá de nuevo en un minuto."
       : null;
 const success = [
-  ["creado", "Estilo creado, con los valores de su base."],
+  ["creado", "Estilo creado. Editalo para ponerle tus colores."],
   ["duplicado", "Estilo duplicado."],
   ["renombrado", "Nombre guardado."],
   ["borrado", "Estilo borrado."],
@@ -87,7 +87,8 @@ const notice =
   <header class="admin-heading">
     <h1>Mis estilos</h1>
     <p class="admin-bio">
-      Estilos con tus colores, tu tipografía y tu forma, a partir de uno de los de Plektia.
+      Estilos con tus colores, tu tipografía y tu forma, desde cero o a partir de uno de los de
+      Plektia.
     </p>
   </header>
 
@@ -120,7 +121,7 @@ const notice =
                 customStyleId={style.id}
               />
               <h2 class="style-card-name">{style.name}</h2>
-              <p class="style-card-detail">Base: {THEME_NAMES[style.base].name}</p>
+              <p class="style-card-detail">{baseLabel(style.base)}</p>
               {!style.meetsAaa && (
                 <p class="style-card-detail">
                   <span class="admin-tag">Contraste bajo</span>
