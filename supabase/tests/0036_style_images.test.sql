@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(41);
 
 create function pg_temp.login(uid uuid, client_id text default null)
 returns void language sql as $$
@@ -56,6 +56,9 @@ select throws_ok(
   $$ update public.style_images set format = 'jpeg' $$,
   '42501', null, 'una imagen no se edita');
 select throws_ok(
+  $$ update public.style_images set discarded = false $$,
+  '42501', null, 'y descartarla no tiene vuelta atrás');
+select throws_ok(
   $$ insert into public.custom_style_images (style_id, image_id, owner_id)
      values (gen_random_uuid(), '1a9e0000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111') $$,
   '42501', null, 'qué estilo usa cada imagen no se escribe por la API');
@@ -101,6 +104,9 @@ select throws_ok(
 select throws_ok(
   $$ delete from public.style_images where id = '1a9e0000-0000-4000-8000-000000000002' $$,
   '23503', null, 'una imagen en uso no se borra');
+update public.style_images set discarded = true;
+select is((select count(*)::int from public.style_images where discarded), 0,
+  'ni se descarta');
 select lives_ok(
   $$ update public.custom_styles set tokens = pg_temp.tokens_with('1a9e0000-0000-4000-8000-000000000001')
      where id = 'c5000000-0000-4000-8000-0000000000f1' $$,
@@ -115,6 +121,32 @@ update public.custom_styles set tokens = tokens - 'backgrounds'
 delete from public.style_images where id = '1a9e0000-0000-4000-8000-000000000001';
 select is((select count(*)::int from public.style_images
            where id = '1a9e0000-0000-4000-8000-000000000001'), 1, 'con archivos todavía subidos, no');
+
+-- Descartada: no se usa ni se le suben archivos. Antes de eso, los suyos no se borran.
+insert into public.style_images (id, format) values ('1a9e0000-0000-4000-8000-000000000003', 'webp');
+insert into storage.objects (bucket_id, name) values
+  ('style-backgrounds', pg_temp.image_name('11111111-1111-4111-8111-111111111111', 3, '-800.webp'));
+select set_config('storage.allow_delete_query', 'true', true);
+delete from storage.objects where bucket_id = 'style-backgrounds'
+  and name = pg_temp.image_name('11111111-1111-4111-8111-111111111111', 3, '-800.webp');
+select is((select count(*)::int from storage.objects where bucket_id = 'style-backgrounds'
+           and name like '%000000000003-800.webp'), 1, 'sin descartarla, sus archivos no se borran');
+update public.style_images set discarded = true where id = '1a9e0000-0000-4000-8000-000000000003';
+select is((select discarded from public.style_images
+           where id = '1a9e0000-0000-4000-8000-000000000003'), true, 'una sin uso se descarta');
+select throws_ok(
+  $$ insert into public.custom_styles (name, base, tokens) values
+     ('x', 'liso', pg_temp.tokens_with('1a9e0000-0000-4000-8000-000000000003')) $$,
+  'PL404', null, 'una descartada no se puede usar');
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name) values
+     ('style-backgrounds', pg_temp.image_name('11111111-1111-4111-8111-111111111111', 3, '-1600.webp')) $$,
+  '42501', null, 'ni recibe archivos');
+delete from storage.objects where bucket_id = 'style-backgrounds'
+  and name = pg_temp.image_name('11111111-1111-4111-8111-111111111111', 3, '-800.webp');
+delete from public.style_images where id = '1a9e0000-0000-4000-8000-000000000003';
+select is((select count(*)::int from public.style_images
+           where id = '1a9e0000-0000-4000-8000-000000000003'), 0, 'y se va con sus archivos');
 
 -- ── Otra cuenta, una app conectada y anon ────────────────────────────────────
 select pg_temp.login('22222222-2222-4222-8222-222222222222');

@@ -74,7 +74,8 @@ type Backgrounds =
 - Duplicar un estilo comparte sus imágenes. Una imagen se borra cuando ningún estilo la usa.
   Una que se subió y nunca se guardó en un estilo se borra a las 24 horas, cuando la cuenta sube otra.
 - **Tabla `custom_style_images`:** qué estilo usa cada imagen. La mantiene un trigger, y su clave
-  foránea impide borrar una en uso.
+  foránea impide borrar una en uso. Para borrar una imagen primero se la descarta: desde ahí ningún
+  estilo la puede empezar a usar.
 
 ## Subida y servido
 

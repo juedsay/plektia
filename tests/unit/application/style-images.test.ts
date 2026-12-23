@@ -127,6 +127,14 @@ describe("uploadStyleImage", () => {
     expect(await upload({ id: OTHER_ID }, photo())).toEqual({ ok: false, error: "limit_reached" });
   });
 
+  it("una que quedó a medio borrar se termina de borrar, y su id se puede volver a subir", async () => {
+    images.add(ID, { createdAt: NOW, discarded: true });
+    expect((await upload({ id: ID }, photo())).ok).toBe(true);
+    expect(images.images).toMatchObject([{ id: ID, discarded: false }]);
+    expect(files.removed).toEqual(pathsOf(ID));
+    expect([...files.files.keys()]).toEqual(pathsOf(ID));
+  });
+
   it("una en uso nunca se considera abandonada", async () => {
     images.add(OTHER_ID, { createdAt: hoursAgo(1000), inUse: true });
     await upload({ id: ID }, photo());
@@ -163,6 +171,15 @@ describe("las imágenes que un estilo deja de usar", () => {
     expect(images.images.map((image) => image.id)).toEqual([OTHER_ID]);
     expect(files.removed).toEqual(pathsOf(ID));
     expect(cache.purged).toEqual([`style-image:${ID}`]);
+  });
+
+  it("si otro estilo la empieza a usar justo antes de borrarla, no se tocan sus archivos", async () => {
+    const style = await savedStyle();
+    images.add(ID);
+    images.discard = () => Promise.resolve(false); // La base vio el uso nuevo.
+    await updateStyle({ styles, images, files, cache })({ ...style, backgrounds: null });
+    expect(images.images).toHaveLength(1);
+    expect(files.removed).toEqual([]);
   });
 
   it("guardar otra cosa no toca las que sigue usando", async () => {

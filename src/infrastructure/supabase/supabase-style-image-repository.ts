@@ -7,11 +7,14 @@ import type { StyleImageFormat } from "@/domain/style-image";
 import type { Database, Tables } from "@/infrastructure/supabase/database.types";
 import { unexpectedDatabaseError, writeFailure } from "@/infrastructure/supabase/write-errors";
 
-type ImageRow = Pick<Tables<"style_images">, "id" | "owner_id" | "format" | "created_at"> & {
+type ImageRow = Pick<
+  Tables<"style_images">,
+  "id" | "owner_id" | "format" | "created_at" | "discarded"
+> & {
   readonly custom_style_images: readonly Pick<Tables<"custom_style_images">, "style_id">[];
 };
 
-const IMAGE_COLUMNS = "id, owner_id, format, created_at, custom_style_images(style_id)";
+const IMAGE_COLUMNS = "id, owner_id, format, created_at, discarded, custom_style_images(style_id)";
 
 /** Sigue en uso (la clave foránea de `custom_style_images`). */
 const STILL_IN_USE = "23503";
@@ -46,6 +49,17 @@ export class SupabaseStyleImageRepository implements StyleImageRepository {
     return error ? writeFailure("style-images", error) : ok(toStyleImage(data));
   }
 
+  async discard(id: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from("style_images")
+      .update({ discarded: true })
+      .eq("id", id)
+      .eq("owner_id", this.ownerId)
+      .select("id");
+    if (error) throw unexpectedDatabaseError("style-images", error);
+    return data.length > 0;
+  }
+
   async unregister(id: string): Promise<void> {
     const { error } = await this.client
       .from("style_images")
@@ -64,6 +78,7 @@ function toStyleImage(row: ImageRow): StyleImage {
     // El check de la tabla no deja otro valor.
     format: row.format === "webp" ? "webp" : "jpeg",
     createdAt: new Date(row.created_at),
+    discarded: row.discarded,
     inUse: row.custom_style_images.length > 0,
   };
 }

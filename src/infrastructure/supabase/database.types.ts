@@ -656,6 +656,7 @@ export type Database = {
       style_images: {
         Row: {
           created_at: string;
+          discarded: boolean;
           format: string;
           id: string;
           owner_id: string;
@@ -663,12 +664,14 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          discarded?: boolean;
           format: string;
           id?: string;
           owner_id?: string;
         };
         Update: {
           created_at?: string;
+          discarded?: boolean;
           format?: string;
           id?: string;
           owner_id?: string;

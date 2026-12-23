@@ -32,7 +32,8 @@ const rejected = (message: string) => err(invalidInput({ image: message }));
  * `{ id }` y los dos tamaños: guarda una imagen de fondo en la cuenta. Los vuelve
  * a validar con sus bytes, y el nombre de los archivos lo elige Plektia. El `id`
  * lo genera el panel: un doble clic o un reintento llega con el mismo y no crea
- * otra. De paso borra las que se subieron hace más de un día y no usa nadie.
+ * otra. De paso borra las que se subieron hace más de un día y no usa nadie, y las
+ * que quedaron a medio borrar.
  */
 export function uploadStyleImage(deps: StyleImageDeps & { readonly now?: () => Date }) {
   const { images, files, now = () => new Date() } = deps;
@@ -57,11 +58,11 @@ export function uploadStyleImage(deps: StyleImageDeps & { readonly now?: () => D
     if (!format.ok) return rejected(styleImageErrorMessage(format.error));
 
     const own = await images.listOwn();
-    let image = own.find((candidate) => candidate.id === id);
+    let image = own.find((candidate) => candidate.id === id && !candidate.discarded);
     const isNew = image === undefined;
     if (!image) {
-      const isAbandoned = ({ inUse, createdAt }: StyleImage) =>
-        !inUse && now().getTime() - createdAt.getTime() > ABANDONED_AFTER_MS;
+      const isAbandoned = ({ inUse, discarded, createdAt }: StyleImage) =>
+        discarded || (!inUse && now().getTime() - createdAt.getTime() > ABANDONED_AFTER_MS);
       const abandoned = own.filter(isAbandoned);
       await Promise.all(abandoned.map((candidate) => removeImage(deps, candidate)));
       // Aviso rápido; el tope real lo aplica la base (también con altas simultáneas).

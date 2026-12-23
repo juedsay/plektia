@@ -9,11 +9,16 @@ export interface StyleImageDeps {
   readonly cache: PageCache;
 }
 
-/** Borra una imagen: primero los archivos, después la fila (la base exige ese orden). */
+/**
+ * Borra una imagen que no usa ningún estilo. Primero la descarta, así ninguno la
+ * empieza a usar mientras se borran sus archivos; la fila va al final (la base
+ * exige ese orden).
+ */
 export async function removeImage(
   { images, files, cache }: StyleImageDeps,
   image: Pick<StyleImage, "id" | "ownerId" | "format">,
 ): Promise<void> {
+  if (!(await images.discard(image.id))) return;
   await Promise.all(
     STYLE_IMAGE_SIZES.map((size) => files.remove(styleImagePath(image.ownerId, image, size))),
   );

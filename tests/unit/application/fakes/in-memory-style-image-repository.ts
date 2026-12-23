@@ -18,6 +18,7 @@ export class InMemoryStyleImageRepository implements StyleImageRepository {
       format: "webp",
       createdAt: new Date(),
       inUse: false,
+      discarded: false,
       ...change,
     };
     this.images.push(image);
@@ -36,6 +37,15 @@ export class InMemoryStyleImageRepository implements StyleImageRepository {
     if (this.images.some((image) => image.id === id)) return Promise.resolve(err("conflict"));
     if (this.images.length >= STYLE_IMAGE_LIMIT) return Promise.resolve(err("limit_reached"));
     return Promise.resolve(ok(this.add(id, { format })));
+  }
+
+  discard(id: string): Promise<boolean> {
+    const image = this.images.find((candidate) => candidate.id === id);
+    if (!image || image.inUse) return Promise.resolve(false);
+    this.images = this.images.map((other) =>
+      other === image ? { ...image, discarded: true } : other,
+    );
+    return Promise.resolve(true);
   }
 
   unregister(id: string): Promise<void> {

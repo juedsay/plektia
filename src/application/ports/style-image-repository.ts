@@ -11,6 +11,8 @@ export interface StyleImage {
   readonly createdAt: Date;
   /** Si algún estilo de la cuenta la usa. */
   readonly inUse: boolean;
+  /** Se empezó a borrar: ya no se puede usar, y falta sacar lo que haya quedado. */
+  readonly discarded: boolean;
 }
 
 /** Qué imágenes de fondo tiene la cuenta. El dueño sale de la sesión, como en los estilos. */
@@ -18,6 +20,11 @@ export interface StyleImageRepository {
   listOwn(): Promise<readonly StyleImage[]>;
   /** Anota una imagen nueva. Va antes de subir los archivos: sin ella, Storage no los acepta. */
   register(id: string, format: StyleImageFormat): Promise<Result<StyleImage, WriteError>>;
+  /**
+   * La marca para borrar: desde acá ningún estilo la puede empezar a usar.
+   * `false` si algún estilo la usa, y entonces no se toca.
+   */
+  discard(id: string): Promise<boolean>;
   /**
    * La saca de la cuenta, después de borrar sus archivos. Si un estilo la usa o
    * queda algún archivo, la base no lo permite y no pasa nada.

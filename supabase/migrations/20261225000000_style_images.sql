@@ -31,17 +31,21 @@ create table public.style_images (
   owner_id    uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   -- Los dos tamaños van en el mismo formato: define la extensión del archivo.
   format      text not null check (format in ('webp', 'jpeg')),
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  -- Se está borrando: ningún estilo la puede empezar a usar. No tiene vuelta atrás.
+  discarded   boolean not null default false
 );
 
 create index style_images_owner_id_idx on public.style_images (owner_id);
 
 alter table public.style_images enable row level security;
 
--- Sin `update`: una imagen nueva es otro id (la ruta se cachea un año).
+-- Lo único que se edita es `discarded`: una imagen nueva es otro id (la ruta se
+-- cachea un año).
 revoke all on public.style_images from anon, authenticated;
 grant select, delete on public.style_images to authenticated;
 grant insert (id, format) on public.style_images to authenticated;
+grant update (discarded) on public.style_images to authenticated;
 
 create policy "el dueño ve sus imágenes de fondo" on public.style_images
   for select to authenticated
@@ -54,6 +58,15 @@ create policy "el dueño suma imágenes de fondo" on public.style_images
     and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and not p.disabled)
     and ((select auth.jwt()) ->> 'client_id') is null
   );
+
+create policy "el dueño descarta sus imágenes de fondo" on public.style_images
+  for update to authenticated
+  using (
+    owner_id = (select auth.uid())
+    and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and not p.disabled)
+    and ((select auth.jwt()) ->> 'client_id') is null
+  )
+  with check (owner_id = (select auth.uid()) and discarded);
 
 -- Primero se borran los archivos: si quedara alguno, la fila no se va. Así no
 -- hay archivos sueltos, que escaparían al tope.
@@ -110,6 +123,25 @@ create policy "el dueño ve dónde usa sus imágenes" on public.custom_style_ima
   for select to authenticated
   using (owner_id = (select auth.uid()) and (select public.owner_read_allowed()));
 
+-- Una imagen en uso no se descarta: no se actualiza ninguna fila. Postgres ya
+-- tiene bloqueada la fila cuando corre este trigger, y quien la suma a un estilo
+-- la bloquea también (abajo): de los dos, el segundo ve lo que hizo el primero.
+create function public.keep_style_image_in_use()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.custom_style_images used where used.image_id = new.id) then
+    return null;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger style_images_keep_in_use before update on public.style_images
+  for each row execute function public.keep_style_image_in_use();
+
 -- Los ids de imagen de unos tokens ya validados.
 create function private.custom_style_image_ids(p_tokens jsonb)
 returns uuid[]
@@ -134,14 +166,17 @@ set search_path = ''
 as $$
 declare
   image_ids uuid[] := private.custom_style_image_ids(new.tokens);
+  found_images integer;
 begin
-  if exists (
-    select 1 from unnest(image_ids) as wanted
-    where not exists (
-      select 1 from public.style_images i where i.id = wanted and i.owner_id = new.owner_id
-    )
-  ) then
-    raise exception 'la imagen no existe o es de otro usuario' using errcode = 'PL404';
+  -- Bloquea las imágenes hasta el final: ninguna se descarta mientras tanto. En
+  -- orden, para que dos estilos que comparten imágenes no se traben entre sí.
+  perform 1 from public.style_images i
+  where i.id = any (image_ids) and i.owner_id = new.owner_id and not i.discarded
+  order by i.id
+  for share;
+  get diagnostics found_images = row_count;
+  if found_images <> cardinality(image_ids) then
+    raise exception 'la imagen no existe, se está borrando o es de otro usuario' using errcode = 'PL404';
   end if;
   delete from public.custom_style_images link
   where link.style_id = new.id and link.image_id <> all (image_ids);
@@ -195,6 +230,7 @@ create policy "fondos: cada cuenta sube los de sus imágenes" on storage.objects
       select 1 from public.style_images i
       cross join unnest(array['800', '1600']) as size
       where i.owner_id = (select auth.uid())
+        and not i.discarded
         and storage.filename(name)
           = i.id::text || '-' || size || case i.format when 'webp' then '.webp' else '.jpg' end
     )
@@ -202,8 +238,8 @@ create policy "fondos: cada cuenta sube los de sus imágenes" on storage.objects
     and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and not p.disabled)
   );
 
--- Los de una imagen en uso no se borran.
-create policy "fondos: cada cuenta borra los que no usa" on storage.objects
+-- Solo los de una imagen descartada (o que ya no está registrada).
+create policy "fondos: cada cuenta borra los descartados" on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'style-backgrounds'
@@ -211,8 +247,9 @@ create policy "fondos: cada cuenta borra los que no usa" on storage.objects
     and ((select auth.jwt()) ->> 'client_id') is null
     and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and not p.disabled)
     and not exists (
-      select 1 from public.custom_style_images used
-      where used.owner_id = (select auth.uid())
-        and used.image_id::text = left(storage.filename(name), 36)
+      select 1 from public.style_images i
+      where i.owner_id = (select auth.uid())
+        and not i.discarded
+        and i.id::text = left(storage.filename(name), 36)
     )
   );

@@ -59,6 +59,8 @@ async function clean() {
   ] as const) {
     const { data } = await client.storage.from(BUCKET).list(ownerId);
     const paths = (data ?? []).map((stored) => `${ownerId}/${stored.name}`);
+    // Solo se borran los archivos de una imagen descartada.
+    await client.from("style_images").update({ discarded: true }).eq("owner_id", ownerId);
     if (paths.length > 0) await client.storage.from(BUCKET).remove(paths);
     await client.from("style_images").delete().eq("owner_id", ownerId);
   }
@@ -133,6 +135,7 @@ describe("imágenes de fondo contra Supabase local", () => {
       error: "conflict",
     });
     expect((await owner.files.upload(path.replace("-800", "-1600"), LARGE)).ok).toBe(false);
+    expect(await owner.images.discard(imageId(3))).toBe(false);
     await owner.files.remove(path);
     await owner.images.unregister(imageId(3));
     expect(await filesOf(memberClient, MEMBER_ID)).toHaveLength(2);
@@ -154,7 +157,8 @@ describe("imágenes de fondo contra Supabase local", () => {
     const [first, second] = [await styleWith(imageId(5)), await styleWith(imageId(5))];
     if (!first.ok || !second.ok) throw new Error("no se crearon los estilos");
 
-    // Salteando la app: ni los archivos ni la fila.
+    // Salteando la app: ni se descarta, ni se van los archivos o la fila.
+    expect(await owner.images.discard(imageId(5))).toBe(false);
     await owner.files.remove(styleImagePath(OWNER_ID, { id: imageId(5), format: "webp" }, 800));
     await owner.images.unregister(imageId(5));
     expect(await filesOf(ownerClient, OWNER_ID)).toHaveLength(2);
@@ -170,5 +174,14 @@ describe("imágenes de fondo contra Supabase local", () => {
     }
     expect(await owner.images.listOwn()).toEqual([]);
     expect(await filesOf(ownerClient, OWNER_ID)).toEqual([]);
+  });
+
+  it("descartarla y usarla a la vez: gana uno solo, y nunca queda un estilo con una descartada", async () => {
+    for (let round = 0; round < 8; round++) {
+      const id = imageId(100 + round);
+      await owner.images.register(id, "webp");
+      const [discarded, created] = await Promise.all([owner.images.discard(id), styleWith(id)]);
+      expect(created.ok).toBe(!discarded);
+    }
   });
 });
