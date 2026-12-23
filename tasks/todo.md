@@ -640,3 +640,31 @@
 ### ✅ Checkpoint F12 · ENTREGA 9
 - [ ] Creás tu propio estilo desde el panel, lo ves antes de guardar y lo usás en tu página.
 - [ ] Revisión con vos antes de `ai-styles`.
+
+---
+
+## F13 · Desde cero y fondos → ENTREGA 10 ([SPEC-style-backgrounds](../SPEC-style-backgrounds.md))
+
+- [ ] **Tarea 40a: Crear un estilo desde cero** · M · Deps: 39h
+  - Base `liso` (dominio, enum, hoja de estilo) y "Desde cero" elegido de entrada en "Crear estilo".
+  - `liso` no se ofrece en Página ni se guarda en `pages.theme`; borrar el estilo vuelve a la variante anterior.
+  - **Aceptación:** criterios 1 y 7.
+- [ ] **Tarea 40b: El formato de los fondos** · M · Deps: 40a
+  - `backgrounds` opcional en el dominio y en el check de la base; contraste del peor caso con velo, igual en los dos lados.
+  - **Aceptación:** los estilos guardados siguen válidos; dominio y base coinciden.
+- [ ] **Tarea 40c: Fondos de color** · M · Deps: 40b
+  - Página pública por zonas y su editor, con vista previa.
+  - **Aceptación:** criterios 2 y 3, con colores.
+- [ ] **Tarea 40d: Guardar y servir imágenes** · M · Deps: 40b
+  - `style_images`, bucket, validación, ruta `/style-backgrounds/…`, tope de 30 y borrado de las que nadie usa.
+  - **Aceptación:** criterio 5.
+- [ ] **Tarea 40e: Fondos con imagen** · M · Deps: 40c, 40d
+  - Subir, otra para oscuro, cubrir o mosaico, y velo con aviso. Texto de privacidad.
+  - **Aceptación:** criterios 2, 3 y 4, con imágenes.
+- [ ] **Tarea 40f: Cierre** · S · Deps: 40e
+  - Seed con imagen de fondo, E2E completo, README y estado de la spec.
+  - **Aceptación:** los siete criterios, con la CI y Lighthouse en verde.
+
+### ✅ Checkpoint F13 · ENTREGA 10
+- [ ] Armás un estilo desde cero, con tus fondos, y tu página sigue rápida.
+- [ ] Revisión con vos antes de `ai-styles`.
