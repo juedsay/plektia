@@ -20,6 +20,7 @@ import {
   type StyleColors,
   type StyleMode,
 } from "@/domain/style-colors";
+import { type StyleImageFiles, styleImageUrl, type StyleImageSize } from "@/domain/style-image";
 import { safeLine, toSafeLine, validate } from "@/domain/text";
 import {
   effectiveAppearance,
@@ -522,13 +523,61 @@ function backgroundDeclarations(
     .join("");
 }
 
+/** Las zonas con una imagen que se ve: con el velo al 100 % no hace falta bajarla. */
+function visibleImages(backgrounds: Backgrounds | undefined) {
+  return (["page", ...BACKGROUND_ZONES] as const).flatMap((area) => {
+    const image = areaOf(backgrounds, area)?.image;
+    return image && image.veil < MAX_VEIL ? [{ area, image }] : [];
+  });
+}
+
+/** El velo y el ajuste de cada imagen: los mismos en los dos modos. */
+function imageLayoutDeclarations(backgrounds: Backgrounds | undefined): string {
+  return visibleImages(backgrounds)
+    .map(
+      ({ area, image }) =>
+        `--veil-${area}:${String(image.veil)}%;` +
+        `--fit-${area}:${image.fit === "cover" ? "cover" : "auto"};`,
+    )
+    .join("");
+}
+
+/**
+ * La dirección de cada imagen en un modo (la arma Plektia; nunca sale de los
+ * tokens). El mosaico usa siempre la chica: sus motivos miden lo mismo en el
+ * celular y en escritorio. Una imagen sin archivo conocido no se muestra.
+ */
+function imageDeclarations(
+  mode: StyleMode,
+  size: StyleImageSize,
+  backgrounds: Backgrounds | undefined,
+  files: StyleImageFiles,
+): string {
+  return visibleImages(backgrounds)
+    .map(({ area, image }) => {
+      const id = mode === "dark" ? (image.darkId ?? image.id) : image.id;
+      const file = files[id];
+      const url = file && styleImageUrl(id, file, image.fit === "tile" ? 800 : size);
+      return `--image-${area}:${url ? `url("${url}")` : "none"};`;
+    })
+    .join("");
+}
+
+/** Desde qué ancho se usa la imagen grande. */
+const LARGE_IMAGE_FROM = "50rem";
+
 /**
  * El CSS de un estilo propio, para ir en línea en la página después de la hoja
  * de su base (con su hash en la CSP). Pisa solo los tokens: la estructura y la
  * pieza firma son las de la base. Vuelve a validar todo: si algo no cumple el
- * formato, lanza en vez de emitir CSS.
+ * formato, lanza en vez de emitir CSS. Sin `images` (las muestras del panel), los
+ * fondos van solo con su color.
  */
-export function customStyleCss(id: string, style: CustomStyleLook): string {
+export function customStyleCss(
+  id: string,
+  style: CustomStyleLook,
+  images: StyleImageFiles = {},
+): string {
   if (!UUID.test(id)) throw new Error("estilo propio: id inválido");
   // Solo lo que llega al CSS (la tipografía y la forma van en atributos, ya
   // resueltas por `appearanceWithStyle`).
@@ -541,12 +590,22 @@ export function customStyleCss(id: string, style: CustomStyleLook): string {
   const { colors, radius, backgrounds } = checked.data;
   const declared = (mode: StyleMode) =>
     declarations(colors[mode], backdropsOf(mode, colors[mode], backgrounds)) +
-    backgroundDeclarations(mode, colors[mode].bg, backgrounds);
+    backgroundDeclarations(mode, colors[mode].bg, backgrounds) +
+    imageDeclarations(mode, 800, backgrounds, images);
   const selector = `[data-theme][data-custom-style="${id}"]`;
   const light = declared("light");
-  return (
-    `${selector}{${declared("dark")}--radius-md:${String(radius)}px;}` +
+  const css =
+    `${selector}{${declared("dark")}${imageLayoutDeclarations(backgrounds)}` +
+    `--radius-md:${String(radius)}px;}` +
     `${selector}[data-mode="light"]{${light}}` +
-    `@media (prefers-color-scheme:light){${selector}[data-mode="auto"]{${light}}}`
+    `@media (prefers-color-scheme:light){${selector}[data-mode="auto"]{${light}}}`;
+  if (!visibleImages(backgrounds).some(({ image }) => image.fit === "cover")) return css;
+  const large = (mode: StyleMode) => imageDeclarations(mode, 1600, backgrounds, images);
+  return (
+    css +
+    `@media (min-width:${LARGE_IMAGE_FROM}){${selector}{${large("dark")}}` +
+    `${selector}[data-mode="light"]{${large("light")}}}` +
+    `@media (min-width:${LARGE_IMAGE_FROM}) and (prefers-color-scheme:light){` +
+    `${selector}[data-mode="auto"]{${large("light")}}}`
   );
 }

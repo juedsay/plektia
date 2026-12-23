@@ -3,6 +3,7 @@ import {
   PREVIEW_IMAGE_MAX_BYTES,
   PREVIEW_IMAGE_WIDTH,
 } from "@/domain/link-preview-image";
+import { encodeCanvas } from "@/ui/view/encode-canvas";
 
 // La imagen de la vista previa, re-codificada en el navegador (SPEC-link-form,
 // 7c-2): se recorta a 480 × 252 (cubriendo, sin deformar) y se exporta a WebP, o
@@ -46,22 +47,8 @@ export async function reencodePreviewImage(source: string): Promise<PreviewCandi
     height,
   );
 
-  let type: "image/webp" | "image/jpeg" = "image/webp";
-  for (const quality of QUALITIES) {
-    let blob = await toBlob(canvas, type, quality);
-    if (type === "image/webp" && blob?.type !== "image/webp") {
-      type = "image/jpeg";
-      blob = await toBlob(canvas, type, quality);
-    }
-    if (blob?.type === type && blob.size <= PREVIEW_IMAGE_MAX_BYTES) {
-      return { blob, dataUrl: canvas.toDataURL(type, quality) };
-    }
-  }
-  return null;
-}
-
-function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    canvas.toBlob(resolve, type, quality);
-  });
+  const encoded = await encodeCanvas(canvas, PREVIEW_IMAGE_MAX_BYTES, QUALITIES);
+  return encoded
+    ? { blob: encoded.blob, dataUrl: canvas.toDataURL(encoded.type, encoded.quality) }
+    : null;
 }

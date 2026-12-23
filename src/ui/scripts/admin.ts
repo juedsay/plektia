@@ -28,10 +28,14 @@ if (savedForm) {
 
 // Colores, contraste y vista previa de un estilo propio (/admin/estilos/{id}).
 if (styleEditor) {
-  void import("@/ui/scripts/style-editor").then(({ connectStyleEditor }) => {
+  void Promise.all([
+    import("@/ui/scripts/style-editor"),
+    import("@/ui/scripts/style-image-upload"),
+  ]).then(([{ connectStyleEditor }, { saveStyleImage }]) => {
     connectStyleEditor(
       styleEditor,
       document.querySelector<HTMLIFrameElement>("iframe[data-preview-frame]"),
+      { saveImage: saveStyleImage },
     );
   });
 }

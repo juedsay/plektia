@@ -175,7 +175,7 @@ select is(
 select is(
   (select array_agg(k order by k) from public.public_page_v, jsonb_object_keys(custom_style) k
    where handle = 'juedsay'),
-  array['base', 'tokens'], 'y nada más: ni el nombre ni el autor');
+  array['base', 'images', 'tokens'], 'y nada más: ni el nombre ni el autor');
 select is((select custom_style from public.public_page_v where handle = 'demo-segunda'),
   null, 'una página sin estilo propio no trae nada');
 select throws_ok($$ select * from public.custom_styles $$, '42501', null, 'anon no lee la tabla de estilos');

@@ -57,8 +57,15 @@ const PublicLinkSchema = z.object({
 });
 
 const CustomStyleSchema = z
-  .object({ base: z.enum(STYLE_BASES), tokens: StyleTokensSchema })
-  .transform(({ base, tokens }) => ({ base, ...tokens }));
+  .object({
+    base: z.enum(STYLE_BASES),
+    tokens: StyleTokensSchema,
+    // Sin la clave (Worker nuevo antes que la migración), sin imágenes.
+    images: z
+      .record(z.uuid(), z.object({ ownerId: z.uuid(), format: z.enum(["webp", "jpeg"]) }))
+      .default({}),
+  })
+  .transform(({ base, tokens, images }) => ({ look: { base, ...tokens }, images }));
 
 const RowSchema = z.object({
   handle: z.string(),
@@ -113,7 +120,8 @@ export class SupabasePublicPageReader implements PublicPageReader, PublicProfile
       accent: row.accent,
       linkShape: row.link_shape,
       nameFont: row.name_font,
-      customStyle: row.custom_style,
+      customStyle: row.custom_style?.look ?? null,
+      customStyleImages: row.custom_style?.images ?? {},
       sections: row.sections,
       unsectionedLinks: row.unsectioned_links,
     };

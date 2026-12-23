@@ -20,6 +20,8 @@ import {
   STYLE_MODES,
   topColorOf,
 } from "@/domain/custom-style";
+import type { BackgroundImage } from "@/domain/style-backgrounds";
+import type { StyleImageFiles } from "@/domain/style-image";
 import { STYLE_BASES } from "@/domain/theme";
 import { StyleTokensSchema } from "@/infrastructure/supabase/custom-style-tokens";
 
@@ -251,5 +253,55 @@ describe("el CSS de los fondos de color", () => {
     expect(topColorOf(ZONES, "light", "#ffffff")).toBe("#f0f4ff");
     expect(topColorOf({ ...ZONES, header: EMPTY }, "light", "#ffffff")).toBe("#ffffff");
     expect(topColorOf(undefined, "light", "#ffffff")).toBe("#ffffff");
+  });
+});
+
+describe("el CSS de las imágenes de fondo", () => {
+  const ownerId = "22222222-2222-4222-8222-222222222222";
+  const FILES = {
+    [IMAGE_ID]: { ownerId, format: "webp" },
+    [DARK_IMAGE_ID]: { ownerId, format: "jpeg" },
+  } as const;
+  const url = (id: string, file: string) => `url("/style-backgrounds/${ownerId}/${id}-${file}")`;
+  const cssOf = (backgrounds: Backgrounds, files: StyleImageFiles = FILES) =>
+    customStyleCss(PAGE_CUSTOM_STYLE_ID, { ...startingStyle("liso", "Mío"), backgrounds }, files);
+  const withImage = (changes: Partial<BackgroundImage>) =>
+    wholePage({ color: null, image: { ...image(90), ...changes } });
+
+  it("la chica en el celular y la grande en escritorio, con su velo", () => {
+    const css = cssOf(withImage({}));
+    const [mobile, desktop] = css.split("@media (min-width:50rem)");
+    expect(mobile).toContain(`--image-page:${url(IMAGE_ID, "800.webp")};`);
+    expect(mobile).toContain("--veil-page:90%;--fit-page:cover;");
+    expect(mobile).not.toContain("1600");
+    expect(desktop).toContain(`--image-page:${url(IMAGE_ID, "1600.webp")};`);
+  });
+
+  it("la de oscuro va solo en ese modo; el claro usa la principal", () => {
+    const css = cssOf(withImage({ darkId: DARK_IMAGE_ID }));
+    const light = /\[data-mode="light"\]\{([^}]*)\}/.exec(css)?.[1];
+    expect(css.slice(0, css.indexOf("}"))).toContain(url(DARK_IMAGE_ID, "800.jpg"));
+    expect(light).toContain(url(IMAGE_ID, "800.webp"));
+    expect(light).not.toContain(DARK_IMAGE_ID);
+  });
+
+  it("el mosaico usa siempre la chica, a su tamaño", () => {
+    const css = cssOf(withImage({ fit: "tile" }));
+    expect(css).toContain("--fit-page:auto;");
+    expect(css).not.toContain("1600");
+  });
+
+  it("con el velo al 100 % no se baja, y sin su archivo tampoco se muestra", () => {
+    expect(cssOf(withImage({ veil: 100 }))).not.toContain("url(");
+    const unknown = cssOf(withImage({}), {});
+    expect(unknown).not.toContain("url(");
+    expect(unknown).toContain("--image-page:none;");
+  });
+
+  it("un archivo con datos forzados lanza en vez de llegar al CSS", () => {
+    const forged = {
+      [IMAGE_ID]: { ownerId: 'x"),url("https://malo.test/', format: "webp" },
+    } as const;
+    expect(() => cssOf(withImage({}), forged)).toThrow("ruta inválida");
   });
 });

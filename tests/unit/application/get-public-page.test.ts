@@ -16,6 +16,7 @@ const page: PublicPage = {
   linkShape: "rows",
   nameFont: "bricolage",
   customStyle: null,
+  customStyleImages: {},
   sections: [],
   unsectionedLinks: [],
 };

@@ -7,13 +7,20 @@ import { Font } from "astro:assets";
 
 import { listStyles } from "@/application/styles/list-styles";
 import { contrastReport, MAX_RADIUS } from "@/domain/custom-style";
-import type { BackgroundArea } from "@/domain/style-backgrounds";
+import { areaOf, type BackgroundArea } from "@/domain/style-backgrounds";
 import { STYLE_COLOR_NAMES, STYLE_MODES, type StyleColorName } from "@/domain/style-colors";
+import { styleImageUrl } from "@/domain/style-image";
 import { STYLE_BASE_RULES } from "@/domain/theme";
 import { loadWorkspace } from "@/ui/admin/workspace";
+import BackgroundImageFields from "@/ui/components/admin/BackgroundImageFields.astro";
 import Alert from "@/ui/components/Alert.astro";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
-import { backgroundWarning, contrastSummary, issueText } from "@/ui/view/contrast-text";
+import {
+  backgroundWarning,
+  contrastSummary,
+  imageWarning,
+  issueText,
+} from "@/ui/view/contrast-text";
 import { sentStyleSettings } from "@/ui/view/page-draft";
 import {
   BACKGROUND_AREAS,
@@ -69,6 +76,15 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
 };
 
 const backgrounds = shown ? backgroundFields(shown) : {};
+// Las miniaturas: solo entre las imágenes de la cuenta.
+const imageUrls = style
+  ? Object.fromEntries(
+      (await repositories.styleImages.listOwn()).map((image) => [
+        image.id,
+        styleImageUrl(image.id, image, 800),
+      ]),
+    )
+  : {};
 const SCOPE_NAMES = { style: "Ninguno", page: "Página", zones: "Por zonas" } as const;
 const AREA_LABELS: Readonly<Record<BackgroundArea, { name: string; hint: string }>> = {
   page: { name: "Toda la página", hint: "" },
@@ -245,8 +261,8 @@ const AREA_LABELS: Readonly<Record<BackgroundArea, { name: string; hint: string 
           >
             <legend>Fondos</legend>
             <p class="field-hint" id="backgrounds-hint">
-              Otro color detrás de toda la página, o uno para cada zona. Los textos siguen con los
-              colores de arriba.
+              Otro color o una imagen detrás de toda la página, o por zonas. Los textos siguen con
+              los colores de arriba.
             </p>
             <div class="segmented">
               {BACKGROUND_SCOPES.map((scope) => (
@@ -262,6 +278,16 @@ const AREA_LABELS: Readonly<Record<BackgroundArea, { name: string; hint: string 
               ))}
             </div>
             {fields[SCOPE_FIELD] && <p class="field-error">{fields[SCOPE_FIELD]}</p>}
+            <div class="style-image-help">
+              <p class="field-hint" id="background-image-hint">
+                Imágenes: JPEG, PNG o WebP de hasta 5 MB. Se les borran los datos de la cámara y la
+                ubicación.
+              </p>
+              <noscript>
+                <p class="field-hint">Para elegir una imagen necesitás JavaScript.</p>
+              </noscript>
+              <p class="field-hint" role="status" data-image-status />
+            </div>
             {BACKGROUND_AREAS.map((area) => (
               <div class="style-area" data-background-area={area}>
                 {area !== "page" && (
@@ -328,6 +354,14 @@ const AREA_LABELS: Readonly<Record<BackgroundArea, { name: string; hint: string 
                     );
                   })}
                 </div>
+                <BackgroundImageFields
+                  area={area}
+                  areaName={AREA_LABELS[area].name}
+                  values={backgrounds}
+                  errors={fields}
+                  urls={imageUrls}
+                  warning={imageWarning(shown.colors, areaOf(shown.backgrounds, area))}
+                />
               </div>
             ))}
           </fieldset>

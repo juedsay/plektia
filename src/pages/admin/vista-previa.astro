@@ -7,6 +7,7 @@
 // estilos (src/ui/view/page-draft.ts).
 import { listStyles } from "@/application/styles/list-styles";
 import { getPublicPage } from "@/application/public/get-public-page";
+import { filesOf } from "@/application/ports/style-image-repository";
 import { publicPages } from "@/composition/runtime";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import ProfilePage from "@/ui/components/ProfilePage.astro";
@@ -23,7 +24,13 @@ const styleId = draftStyleId(search);
 const chosenStyle = styleId
   ? (await listStyles({ styles: repositories.styles })()).find(({ id }) => id === styleId)
   : undefined;
-const page = withStyleDraft(withDraft(result.value, search, chosenStyle ?? null), search);
+const draft = withStyleDraft(withDraft(result.value, search, chosenStyle ?? null), search);
+// Un estilo sin guardar (o que la página todavía no usa) puede tener cualquiera de
+// las imágenes de la cuenta: se buscan entre las propias.
+const page =
+  draft.customStyle === result.value.customStyle
+    ? draft
+    : { ...draft, customStyleImages: filesOf(await repositories.styleImages.listOwn()) };
 ---
 
 <ProfilePage page={page} preview />
