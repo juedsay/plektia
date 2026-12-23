@@ -502,9 +502,14 @@ function backgroundDeclarations(
   backgrounds: Backgrounds | undefined,
 ): string {
   if (!backgrounds) return "";
+  const pageColor = backgrounds.scope === "page" ? (backgrounds.page.color?.[mode] ?? bg) : bg;
   const colors: [name: string, color: string][] =
     backgrounds.scope === "page"
-      ? [["--color-bg", backgrounds.page.color?.[mode] ?? bg]]
+      ? [
+          ["--color-bg", pageColor],
+          // El trenzado del hilo se pinta del color del fondo que tiene atrás.
+          ["--color-thread-twist", pageColor],
+        ]
       : BACKGROUND_ZONES.map((zone) => [
           `--zone-${zone}`,
           areaOf(backgrounds, zone)?.color?.[mode] ?? bg,

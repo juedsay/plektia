@@ -598,6 +598,14 @@ test("fondos por zonas: se ven antes de guardar y en público, a todo el ancho, 
         await expect(
           page.locator(`meta[name="theme-color"][media*="${colorScheme}"]`),
         ).toHaveAttribute("content", ZONES.header[colorScheme]);
+        // El trenzado del hilo toma el fondo del cuerpo, no el del estilo.
+        const threadTwist = await page.locator(".page-body").evaluate((element) => {
+          document.body.style.setProperty("--zone-body", "#123456");
+          const twist = getComputedStyle(element).getPropertyValue("--color-thread-twist");
+          document.body.style.removeProperty("--zone-body");
+          return twist.trim();
+        });
+        expect(threadTwist).toBe("#123456");
         expect(await violations(page)).toEqual([]);
       }
     }

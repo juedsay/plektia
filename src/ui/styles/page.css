@@ -54,6 +54,8 @@ body[data-zones] {
 
 [data-zones] :is(.page-body, [data-zone="body"]) {
   --color-bg: var(--zone-body);
+  /* El trenzado del hilo se pinta del color del fondo que tiene atrás. */
+  --color-thread-twist: var(--zone-body);
 }
 
 [data-zones] :is(.footer, [data-zone="footer"]) {

@@ -220,6 +220,11 @@ describe("el CSS de los fondos de color", () => {
         css.indexOf(`--color-bg:${COLORS[mode].bg};`),
       );
     }
+    for (const mode of ["dark", "light"] as const) {
+      expect(css.lastIndexOf(`--color-thread-twist:${color[mode]};`)).toBeGreaterThan(
+        css.indexOf(`--color-thread-twist:${COLORS[mode].bg};`),
+      );
+    }
     expect(css).not.toContain("--zone-");
   });
 
