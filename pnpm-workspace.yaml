@@ -52,3 +52,10 @@ overrides:
   # 7.5.14, del 2026-11-12: cumplen las dos semanas. Diff auditado.
   "ws@^8": 8.23.0
   "ws@^7": 7.5.14
+  # Parches de seguridad (GHSA-wp8c-jm64-5g84 en parse5; GHSA-42h4-gpjh-8xhf y
+  # GHSA-67qx-9g9r-35qr en domutils: agotamiento de CPU y memoria). parse5 llega
+  # por jsdom (solo tests) y domutils por svgo, que usa su propio adaptador.
+  # domutils 4 es solo ESM; css-select 6 pide la 3, que no tiene parche. Diff
+  # auditado, sin scripts de instalación; del 2026-11-07 y el 2026-12-04.
+  "parse5@^8": 8.1.1
+  "domutils@^3": 4.1.2
