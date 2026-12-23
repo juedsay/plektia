@@ -2683,6 +2683,13 @@
   padding-left: var(--space-5);
 }
 
+/* "Crear estilo": las plantillas, plegadas mientras se arranca desde cero. */
+.style-templates summary {
+  min-height: var(--target-min);
+  padding: var(--space-3) 0;
+  cursor: pointer;
+}
+
 /* ── Editor de un estilo propio (/admin/estilos/{id}) ─────────────────────── */
 
 .style-editor-back {

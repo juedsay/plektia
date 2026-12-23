@@ -192,15 +192,46 @@ export function isAvailableTheme(value: string): value is Theme {
   return (AVAILABLE_THEMES as readonly string[]).includes(value);
 }
 
+// ── Bases de un estilo propio ───────────────────────────────────────────────
+
+/**
+ * De dónde puede salir un estilo propio: una de las variantes, o `liso`, la base
+ * sin adornos de los que se crean desde cero (SPEC-style-backgrounds). `liso` no
+ * es una variante: no se elige en Página ni se guarda en `pages.theme`.
+ */
+export const STYLE_BASES = [...THEMES, "liso"] as const;
+export type StyleBase = (typeof STYLE_BASES)[number];
+
+export type StyleBaseRules = Omit<ThemeRules, "family" | "available">;
+
+export const STYLE_BASE_RULES: Readonly<Record<StyleBase, StyleBaseRules>> = {
+  ...THEME_RULES,
+  liso: {
+    thread: false,
+    // El acento lo define siempre el estilo propio.
+    accents: ["hueso"],
+    defaultAccent: "hueso",
+    shapes: ALL_SHAPES,
+    defaultShape: "cards",
+    fonts: ALL_FONTS,
+    defaultFont: "bricolage",
+    sectionMark: null,
+  },
+};
+
+export function isStyleBase(value: string): value is StyleBase {
+  return value === "liso" || isAvailableTheme(value);
+}
+
 /**
  * Lo que la página usa de verdad: lo que eligió el dueño si la variante lo
  * admite; si no, lo de la variante (sin tocar lo guardado).
  */
 export function effectiveAppearance(
-  theme: Theme,
+  theme: StyleBase,
   chosen: { readonly accent: Accent; readonly linkShape: LinkShape; readonly nameFont: NameFont },
 ): { accent: Accent; linkShape: LinkShape; nameFont: NameFont } {
-  const rules = THEME_RULES[theme];
+  const rules = STYLE_BASE_RULES[theme];
   return {
     accent: rules.accents.includes(chosen.accent) ? chosen.accent : rules.defaultAccent,
     linkShape: rules.shapes.includes(chosen.linkShape) ? chosen.linkShape : rules.defaultShape,

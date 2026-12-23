@@ -4,7 +4,7 @@
 import { actions } from "astro:actions";
 
 import { mediaCapabilities } from "@/domain/link-media";
-import { THEME_RULES } from "@/domain/theme";
+import { STYLE_BASE_RULES, THEME_RULES } from "@/domain/theme";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
 import EditorIsland from "@/ui/islands/Editor";
@@ -21,6 +21,19 @@ if (liveChecked?.data?.ok) return Astro.redirect(`${Astro.url.pathname}?comproba
 
 const { repositories, pages, currentPage, account, panelMode } = await loadWorkspace(Astro);
 const content = currentPage ? await repositories.linksOf(currentPage.id).listOwn() : null;
+// Un estilo desde cero no numera las secciones, aunque la variante guardada sí.
+// Si no se puede leer, vale lo de la variante: el editor de links sigue andando.
+const { sectionMark: themeMark = null } = currentPage ? THEME_RULES[currentPage.theme] : {};
+let sectionMark = themeMark;
+if (themeMark && currentPage?.customStyleId) {
+  try {
+    const styles = await repositories.styles.listOwn();
+    const customStyle = styles.find((style) => style.id === currentPage.customStyleId);
+    if (customStyle) sectionMark = STYLE_BASE_RULES[customStyle.base].sectionMark;
+  } catch (error) {
+    console.error("inicio: no se pudo leer el estilo propio", error);
+  }
+}
 const publicUrl = currentPage ? new URL(`/${currentPage.handle}`, Astro.url) : null;
 // El botón solo aparece si la página tiene un canal que se pueda vigilar.
 const hasLiveChannel = content?.links.some((link) => mediaCapabilities(link).canWatchLive) ?? false;
@@ -168,7 +181,7 @@ const notice =
             client:load
             pageId={currentPage.id}
             initialContent={content}
-            sectionMark={THEME_RULES[currentPage.theme].sectionMark}
+            sectionMark={sectionMark}
           />
         </div>
 

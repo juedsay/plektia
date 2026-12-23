@@ -17,7 +17,7 @@ puede editar desde un panel, desde la terminal o pidiéndoselo a un agente de IA
 - **Página pública** en `/{handle}`, con secciones, links, previsualizaciones y avatar. Hay **10 estilos**
   en cuatro familias, cada uno con sus acentos, formas y tipografías. Todos cumplen contraste AAA,
   con un test que lo verifica.
-- **Estilos propios:** cada cuenta arma hasta 20 a partir de uno de esos 10, con sus colores para claro
+- **Estilos propios:** cada cuenta arma hasta 20, desde cero o a partir de uno de esos 10, con sus colores para claro
   y oscuro, tipografía y forma. El editor avisa si un color no llega a AAA y propone el más cercano
   que cumple.
 - **En vivo:** detecta transmisiones de YouTube y Twitch y destaca el link mientras dura.

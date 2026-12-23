@@ -3,11 +3,10 @@
 // tokens reales de la variante (la pantalla enlaza THEME_STYLESHEETS). Con
 // `customStyleId`, los de ese estilo propio: la pantalla pone su CSS en línea
 // (`customStyleCss`) con el hash en la CSP.
-import type { Theme } from "@/domain/theme";
-import { THEME_RULES } from "@/domain/theme";
+import { STYLE_BASE_RULES, type StyleBase } from "@/domain/theme";
 
 interface Props {
-  theme: Theme;
+  theme: StyleBase;
   mode: string;
   initial: string;
   customStyleId?: string;
@@ -19,7 +18,7 @@ const { theme, mode, initial, customStyleId } = Astro.props;
   class="theme-sample"
   data-theme={theme}
   data-mode={mode}
-  data-accent={customStyleId ? undefined : THEME_RULES[theme].defaultAccent}
+  data-accent={customStyleId ? undefined : STYLE_BASE_RULES[theme].defaultAccent}
   data-custom-style={customStyleId}
   aria-hidden="true"
 >

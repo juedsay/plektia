@@ -1,5 +1,5 @@
 import type { LinkShape, NameFont } from "@/domain/page";
-import type { Theme, ThemeFamily } from "@/domain/theme";
+import type { StyleBase, Theme, ThemeFamily } from "@/domain/theme";
 
 // Cómo se llaman en el panel las variantes y sus familias (Página y Estilos).
 interface NameAndHint {
@@ -26,6 +26,11 @@ export const THEME_NAMES: Readonly<Record<Theme, NameAndHint>> = {
   manual: { name: "Manual", hint: "Separadores y pestañas de color." },
   sumario: { name: "Sumario", hint: "El índice de una revista." },
 };
+
+/** De dónde sale un estilo propio, como se lee en sus fichas. */
+export function baseLabel(base: StyleBase): string {
+  return base === "liso" ? "Desde cero" : `Base: ${THEME_NAMES[base].name}`;
+}
 
 export const FONT_NAMES: Readonly<Record<NameFont, NameAndHint>> = {
   bricolage: { name: "Bricolage", hint: "La de Plektia: moderna y con carácter." },

@@ -8,14 +8,14 @@ import { Font } from "astro:assets";
 import { listStyles } from "@/application/styles/list-styles";
 import { contrastReport, MAX_RADIUS } from "@/domain/custom-style";
 import { STYLE_COLOR_NAMES, STYLE_MODES, type StyleColorName } from "@/domain/style-colors";
-import { THEME_RULES } from "@/domain/theme";
+import { STYLE_BASE_RULES } from "@/domain/theme";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import Alert from "@/ui/components/Alert.astro";
 import AdminLayout from "@/ui/layouts/AdminLayout.astro";
 import { contrastSummary, issueText } from "@/ui/view/contrast-text";
 import { sentStyleSettings } from "@/ui/view/page-draft";
 import { colorField, stylePreviewUrl } from "@/ui/view/style-draft";
-import { FONT_NAMES, SHAPE_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
+import { baseLabel, FONT_NAMES, SHAPE_NAMES, THEME_NAMES } from "@/ui/view/theme-names";
 
 const switched = Astro.getActionResult(actions.pages.select);
 if (switched?.data?.ok) return Astro.redirect(Astro.url.pathname, 303);
@@ -80,7 +80,7 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
     <p class="admin-bio">
       {!style
         ? "Puede que lo hayas borrado."
-        : `Base: ${THEME_NAMES[style.base].name}. ${
+        : `${baseLabel(style.base)}. ${
             style.pages.length === 0
               ? "Ninguna página lo usa."
               : `Al guardar cambia en ${style.pages.map((page) => `/${page.handle}`).join(", ")}.`
@@ -219,10 +219,12 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
           <fieldset class="field choice-group" aria-describedby="name-font-hint" id="letra">
             <legend>Tipografía de los nombres</legend>
             <p class="field-hint" id="name-font-hint">
-              Las que van con {THEME_NAMES[style.base].name}.
+              {style.base === "liso"
+                ? "Podés usar cualquiera."
+                : `Las que van con ${THEME_NAMES[style.base].name}.`}
             </p>
             <div class="option-tiles">
-              {THEME_RULES[style.base].fonts.map((font) => (
+              {STYLE_BASE_RULES[style.base].fonts.map((font) => (
                 <label class="option-tile" title={FONT_NAMES[font].hint}>
                   <input
                     type="radio"
@@ -247,7 +249,7 @@ const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string
           <fieldset class="field choice-group" id="forma">
             <legend>Forma de los links</legend>
             <div class="option-tiles">
-              {THEME_RULES[style.base].shapes.map((shape) => (
+              {STYLE_BASE_RULES[style.base].shapes.map((shape) => (
                 <label class="option-tile" title={SHAPE_NAMES[shape].hint}>
                   <input
                     type="radio"

@@ -71,7 +71,7 @@ export type Database = {
       };
       custom_styles: {
         Row: {
-          base: Database["public"]["Enums"]["profile_theme"];
+          base: Database["public"]["Enums"]["style_base"];
           created_at: string;
           id: string;
           meets_aaa: boolean;
@@ -83,7 +83,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          base: Database["public"]["Enums"]["profile_theme"];
+          base: Database["public"]["Enums"]["style_base"];
           created_at?: string;
           id?: string;
           meets_aaa?: boolean;
@@ -94,7 +94,7 @@ export type Database = {
           version?: number;
         };
         Update: {
-          base?: Database["public"]["Enums"]["profile_theme"];
+          base?: Database["public"]["Enums"]["style_base"];
           created_at?: string;
           id?: string;
           meets_aaa?: boolean;
@@ -996,6 +996,18 @@ export type Database = {
         | "lomo"
         | "manual"
         | "sumario";
+      style_base:
+        | "tecnico"
+        | "punto"
+        | "cassette"
+        | "corcho"
+        | "subte"
+        | "pedalera"
+        | "bitmap"
+        | "lomo"
+        | "manual"
+        | "sumario"
+        | "liso";
       user_role: "owner" | "member";
     };
     CompositeTypes: {
@@ -1127,6 +1139,19 @@ export const Constants = {
         "lomo",
         "manual",
         "sumario",
+      ],
+      style_base: [
+        "tecnico",
+        "punto",
+        "cassette",
+        "corcho",
+        "subte",
+        "pedalera",
+        "bitmap",
+        "lomo",
+        "manual",
+        "sumario",
+        "liso",
       ],
       user_role: ["owner", "member"],
     },

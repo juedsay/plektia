@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { parsePageSettings } from "@/domain/page";
-import { AVAILABLE_THEMES, effectiveAppearance, THEME_RULES, THEMES } from "@/domain/theme";
+import {
+  AVAILABLE_THEMES,
+  effectiveAppearance,
+  isStyleBase,
+  THEME_RULES,
+  THEMES,
+} from "@/domain/theme";
 
 const settings = { displayName: "Julián", bio: "", colorMode: "auto", showHandle: true };
 
@@ -27,6 +33,12 @@ describe("estilos", () => {
     const unknown = parsePageSettings({ ...settings, theme: "neon" });
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) expect(Object.keys(unknown.error.fields)).toEqual(["theme"]);
+  });
+
+  it("`liso` es base de un estilo propio, pero una página no lo puede elegir", () => {
+    expect(isStyleBase("liso")).toBe(true);
+    expect(isStyleBase("neon")).toBe(false);
+    expect(parsePageSettings({ ...settings, theme: "liso" }).ok).toBe(false);
   });
 
   it("lo que la variante no admite se reemplaza por lo suyo, sin tocar lo guardado", () => {

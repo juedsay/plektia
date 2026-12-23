@@ -3,14 +3,14 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { AVAILABLE_THEMES, THEME_RULES } from "@/domain/theme";
+import { STYLE_BASE_RULES, STYLE_BASES } from "@/domain/theme";
 
 // Contrato de cada variante con hoja propia (SPEC-styles): sus dos modos
 // redefinen el set completo, automático-en-claro repite claro, todo el texto
 // cumple AAA contra su fondo y su superficie, y cada acento que la variante
 // admite tiene su tono AAA en los dos modos (también bajo un destacado).
 
-const VARIANTS = AVAILABLE_THEMES.filter((theme) => theme !== "tecnico");
+const VARIANTS = STYLE_BASES.filter((theme) => theme !== "tecnico");
 const tokensCss = readFileSync(join(process.cwd(), "src/ui/styles/tokens.css"), "utf8");
 const tint = Number(/--highlight-tint:\s*(\d+)%/.exec(tokensCss)?.[1]) / 100;
 
@@ -104,7 +104,7 @@ describe.each(VARIANTS)("estilo %s", (theme) => {
     });
   }
 
-  it.each(THEME_RULES[theme].accents)(
+  it.each(STYLE_BASE_RULES[theme].accents)(
     "acento %s: AAA en los dos modos, también bajo un destacado",
     (accent) => {
       const tones = hexes(
@@ -136,7 +136,7 @@ describe.each(VARIANTS)("estilo %s", (theme) => {
         block(css, selector),
       )?.[1];
     const tones = hexes(
-      block(css, `[data-theme="${theme}"][data-accent="${THEME_RULES[theme].defaultAccent}"]`),
+      block(css, `[data-theme="${theme}"][data-accent="${STYLE_BASE_RULES[theme].defaultAccent}"]`),
       "--accent-",
     );
     expect(fallback(`[data-theme="${theme}"]`, "dark")).toBe(tones["--accent-on-dark"]);
@@ -149,7 +149,7 @@ describe.each(VARIANTS)("estilo %s", (theme) => {
 describe("subte: cada línea tiene su color", () => {
   const css = readFileSync(fileOf("subte"), "utf8");
 
-  it.each(THEME_RULES.subte.accents)(
+  it.each(STYLE_BASE_RULES.subte.accents)(
     "con %s, las cuatro líneas son distintas en los dos modos",
     (accent) => {
       const tones = hexes(block(css, `[data-theme="subte"][data-accent="${accent}"]`), "--");

@@ -59,19 +59,21 @@ platform → identity → links → public-page ┼→ click-analytics
 
 ## Estilos propios (propuesto 2026-12-05)
 
-Línea nueva, en este orden. Cada módulo tiene su `SPEC-<id>.md` cuando le toca; por ahora solo
-existe [`SPEC-custom-styles.md`](SPEC-custom-styles.md).
+Línea nueva, en este orden. Cada módulo tiene su `SPEC-<id>.md` cuando le toca; por ahora
+existen [`SPEC-custom-styles.md`](SPEC-custom-styles.md) y
+[`SPEC-style-backgrounds.md`](SPEC-style-backgrounds.md).
 
 | Id | Responsabilidad | Depende de |
 |---|---|---|
 | `custom-styles` | Formato de un estilo propio (base + tokens), editor manual y "Mis estilos" (hasta 20 por cuenta) | `styles`, `admin-panel` |
-| `ai-styles` | Generar un estilo con IA (texto e imagen de referencia) con la clave propia del usuario, sin guardarla: Claude desde el navegador, ChatGPT por el Worker | `custom-styles` |
+| `style-backgrounds` | Un estilo propio desde cero (sin plantilla) y fondos de color o imagen, en toda la página o por zonas. [`SPEC-style-backgrounds.md`](SPEC-style-backgrounds.md) | `custom-styles` |
+| `ai-styles` | Generar un estilo con IA (texto e imagen de referencia) con la clave propia del usuario, sin guardarla: Claude desde el navegador, ChatGPT por el Worker | `style-backgrounds` |
 | `style-sharing` | Compartir con aprobación de la Admin, galería solo para miembros, copiar el estilo de otro a la cuenta propia (no se vuelve a publicar) | `custom-styles` |
 | `style-showcase` | Vidriera pública con ejemplos elegidos por la Admin; ver más pide registrarse | `style-sharing` |
 | `style-marketplace` | Venta de estilos: pagos, comisión, impuestos, reembolsos y seguridad. Spec propia antes de abrir la app a más usuarios | `style-sharing` |
 
 ```
-custom-styles ─┬→ ai-styles
+custom-styles ─┬→ style-backgrounds → ai-styles
                └→ style-sharing ─┬→ style-showcase
                                  └→ style-marketplace
 ```

@@ -31,7 +31,9 @@ export interface Page {
 }
 
 /** La presentación de una página, con el estilo propio elegido (o `null`: una variante). */
-export interface PageUpdate extends PageSettings {
+export interface PageUpdate extends Omit<PageSettings, "theme"> {
+  /** La variante, o `null` para dejar la que tiene (un estilo propio desde cero no trae una). */
+  readonly theme: Theme | null;
   readonly customStyleId: string | null;
 }
 

@@ -1,5 +1,6 @@
 ---
-// "Crear estilo" (SPEC-custom-styles): un nombre y la base de la que sale.
+// "Crear estilo" (SPEC-style-backgrounds): alcanza con un nombre. Sale desde cero
+// o, si se quiere, de una de las variantes.
 import { actions } from "astro:actions";
 
 import { listStyles } from "@/application/styles/list-styles";
@@ -28,8 +29,7 @@ const message = failure
   : created?.error
     ? "No pudimos crear el estilo. Probá de nuevo."
     : null;
-// De entrada, la variante que ya usa la página con la que se trabaja.
-const chosenBase = values["base"] ?? currentPage?.theme ?? "tecnico";
+const chosenBase = values["base"] ?? "liso";
 // Id del alta: un doble clic o un reenvío devuelve el mismo estilo. Tras un
 // error se conserva, porque es el mismo pedido corregido.
 const requestId = values["id"] ?? crypto.randomUUID();
@@ -53,7 +53,7 @@ const initial = initialOf(currentPage?.displayName ?? "P");
   <header class="admin-heading">
     <h1>Crear estilo</h1>
     <p class="admin-bio">
-      {`Arranca con los colores, la tipografía y la forma de su base. Podés tener hasta ${String(CUSTOM_STYLE_LIMIT)}.`}
+      {`Después le ponés tus colores, tu tipografía y tu forma. Podés tener hasta ${String(CUSTOM_STYLE_LIMIT)}.`}
     </p>
   </header>
 
@@ -94,27 +94,39 @@ const initial = initialOf(currentPage?.displayName ?? "P");
         class="field choice-group"
         aria-describedby={fields["base"] ? "base-error base-hint" : "base-hint"}
       >
-        <legend>Base</legend>
+        <legend>Punto de partida</legend>
         <p class="field-hint" id="base-hint">
-          Aporta la estructura y su detalle propio, como el hilo de Patchera.
+          Desde cero arranca sin adornos y con colores neutros. Una plantilla trae los suyos y su
+          detalle propio, como el hilo de Patchera.
         </p>
-        {THEME_FAMILIES.map((family) => (
-          <div class="theme-family">
-            <p class="theme-family-name">{FAMILY_NAMES[family].name}</p>
-            <div class="theme-options">
-              {THEMES.filter(
-                (theme) => THEME_RULES[theme].family === family && THEME_RULES[theme].available,
-              ).map((theme) => (
-                <label class="theme-option">
-                  <input type="radio" name="base" value={theme} checked={chosenBase === theme} />
-                  <ThemeSample theme={theme} mode={panelMode} initial={initial} />
-                  <span class="choice-name">{THEME_NAMES[theme].name}</span>
-                  <span class="choice-hint">{THEME_NAMES[theme].hint}</span>
-                </label>
-              ))}
+        <div class="theme-options">
+          <label class="theme-option">
+            <input type="radio" name="base" value="liso" checked={chosenBase === "liso"} />
+            <ThemeSample theme="liso" mode={panelMode} initial={initial} />
+            <span class="choice-name">Desde cero</span>
+            <span class="choice-hint">Sin adornos: todo lo elegís vos.</span>
+          </label>
+        </div>
+        <details class="style-templates" open={chosenBase !== "liso"}>
+          <summary>Partir de una plantilla de Plektia</summary>
+          {THEME_FAMILIES.map((family) => (
+            <div class="theme-family">
+              <p class="theme-family-name">{FAMILY_NAMES[family].name}</p>
+              <div class="theme-options">
+                {THEMES.filter(
+                  (theme) => THEME_RULES[theme].family === family && THEME_RULES[theme].available,
+                ).map((theme) => (
+                  <label class="theme-option">
+                    <input type="radio" name="base" value={theme} checked={chosenBase === theme} />
+                    <ThemeSample theme={theme} mode={panelMode} initial={initial} />
+                    <span class="choice-name">{THEME_NAMES[theme].name}</span>
+                    <span class="choice-hint">{THEME_NAMES[theme].hint}</span>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </details>
         {fields["base"] && (
           <p class="field-error" id="base-error">
             {fields["base"]}

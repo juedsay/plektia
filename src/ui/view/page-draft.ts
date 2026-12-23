@@ -10,7 +10,7 @@ import {
 } from "@/domain/custom-style";
 import { COLOR_MODES, parsePageSettings, type PageSettings } from "@/domain/page";
 import { STYLE_COLOR_NAMES, STYLE_MODES } from "@/domain/style-colors";
-import { isAvailableTheme, type Theme } from "@/domain/theme";
+import { isAvailableTheme, isStyleBase, type StyleBase } from "@/domain/theme";
 import {
   colorField,
   customStyleIdOf,
@@ -84,7 +84,8 @@ export function withDraft(
   let { customStyle } = page;
   if (chosenStyle) {
     customStyle = chosenStyle;
-    draft.theme = chosenStyle.base;
+    // Un estilo desde cero no trae variante: queda la guardada, como al guardar.
+    draft.theme = isAvailableTheme(chosenStyle.base) ? chosenStyle.base : saved.theme;
   } else if (isAvailableTheme(draft.theme) && search.has("theme")) {
     customStyle = null;
   }
@@ -117,7 +118,7 @@ export function withStyleDraft(page: PublicPage, search: URLSearchParams): Publi
   }
   if (typeof raw !== "object" || raw === null || !("base" in raw)) return page;
   const { base } = raw;
-  if (typeof base !== "string" || !isAvailableTheme(base)) return page;
+  if (typeof base !== "string" || !isStyleBase(base)) return page;
   const settings = parseStyleSettings(base, raw);
   if (!settings.ok) return page;
   const colorMode = COLOR_MODES.find((mode) => mode === search.get("colorMode"));
@@ -133,7 +134,7 @@ export function withStyleDraft(page: PublicPage, search: URLSearchParams): Publi
  * válido queda como se envió y solo lo que tiene un error vuelve a lo guardado.
  */
 export function sentStyleSettings(
-  base: Theme,
+  base: StyleBase,
   saved: StyleSettings,
   sent: Readonly<Record<string, string>>,
 ): StyleSettings {
