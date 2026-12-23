@@ -88,10 +88,13 @@ describe("servidor MCP contra Supabase", () => {
   });
 
   it("get_page informa el nombre del estilo propio que usa la página", async () => {
-    const { name, base, ...tokens } = startingStyle("punto", `MCP ${randomUUID().slice(0, 8)}`);
+    const { name, base, colors, nameFont, linkShape, radius } = startingStyle(
+      "punto",
+      `MCP ${randomUUID().slice(0, 8)}`,
+    );
     const style = await owner
       .from("custom_styles")
-      .insert({ name, base, tokens })
+      .insert({ name, base, tokens: { colors, nameFont, linkShape, radius } })
       .select("id")
       .single();
     if (style.error) throw style.error;

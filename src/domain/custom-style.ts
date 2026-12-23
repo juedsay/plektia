@@ -4,6 +4,13 @@ import { invalidInput, type InvalidInput } from "@/domain/errors";
 import { LINK_SHAPES, NAME_FONTS, type Accent, type LinkShape, type NameFont } from "@/domain/page";
 import { err, ok, type Result } from "@/domain/result";
 import {
+  IMAGE_FITS,
+  MAX_VEIL,
+  sameBackgrounds,
+  type Backgrounds,
+} from "@/domain/style-backgrounds";
+import {
+  backdropsOf,
   deriveTokens,
   luminance,
   STYLE_COLOR_NAMES,
@@ -27,6 +34,7 @@ import {
 // validados. Este formato es el que después producen la IA (`ai-styles`) y la
 // copia de un estilo compartido (`style-sharing`), así que no se cambia a la ligera.
 
+export * from "@/domain/style-backgrounds";
 export * from "@/domain/style-colors";
 
 export const NAME_MAX_LENGTH = 40;
@@ -58,6 +66,46 @@ const Colors = z.strictObject(
   { error: "Faltan colores." },
 );
 
+const ImageId = z
+  .string({ error: "Elegí una imagen." })
+  .regex(UUID, { error: "Esa imagen no es válida." });
+
+const Veil = z
+  .number({ error: "El velo tiene que ser un número." })
+  .int({ error: "El velo tiene que ser un número entero." })
+  .min(0, { error: "El velo va de 0 a 100." })
+  .max(MAX_VEIL, { error: "El velo va de 0 a 100." });
+
+const BackgroundZoneSchema = z.strictObject(
+  {
+    color: z.strictObject({ dark: HexColor, light: HexColor }).nullable(),
+    image: z
+      .strictObject({
+        id: ImageId,
+        darkId: ImageId.nullable(),
+        fit: z.enum(IMAGE_FITS, { error: "Elegí cubrir o mosaico." }),
+        veil: Veil,
+      })
+      .nullable(),
+  },
+  { error: "El fondo no es válido." },
+);
+
+/** Los fondos, también para releer los guardados. */
+export const BackgroundsSchema = z.discriminatedUnion(
+  "scope",
+  [
+    z.strictObject({ scope: z.literal("page"), page: BackgroundZoneSchema }),
+    z.strictObject({
+      scope: z.literal("zones"),
+      header: BackgroundZoneSchema,
+      body: BackgroundZoneSchema,
+      footer: BackgroundZoneSchema,
+    }),
+  ],
+  { error: "Elegí toda la página o por zonas." },
+);
+
 const StyleName = safeLine("El nombre", NAME_MAX_LENGTH);
 const BaseSchema = z
   .string({ error: "Elegí un estilo de base." })
@@ -72,6 +120,7 @@ const CustomStyleSchema = z
       nameFont: z.enum(NAME_FONTS, { error: "Elegí una de las tipografías de la lista." }),
       linkShape: z.enum(LINK_SHAPES, { error: "Elegí filas, tarjetas o pastillas." }),
       radius: Radius,
+      backgrounds: BackgroundsSchema.exactOptional(),
     },
     { error: "El estilo no es válido." },
   )
@@ -96,7 +145,11 @@ const CustomStyleSchema = z
     }
   });
 
-const CssInputSchema = z.strictObject({ colors: Colors, radius: Radius });
+const CssInputSchema = z.strictObject({
+  colors: Colors,
+  radius: Radius,
+  backgrounds: BackgroundsSchema.optional(),
+});
 
 export interface CustomStyleTokens {
   readonly name: string;
@@ -105,6 +158,8 @@ export interface CustomStyleTokens {
   readonly nameFont: (typeof NAME_FONTS)[number];
   readonly linkShape: (typeof LINK_SHAPES)[number];
   readonly radius: number;
+  /** Sin la clave, el estilo no tiene fondos propios. */
+  readonly backgrounds?: Backgrounds;
 }
 
 /** Lo que se ve de un estilo propio: todo menos el nombre (la página pública no lo recibe). */
@@ -352,7 +407,7 @@ export function startingStyle(base: StyleBase, name: string): CustomStyleTokens 
   };
 }
 
-/** "Editar": los ajustes nuevos de un estilo, con las reglas de su base. */
+/** "Editar": los ajustes nuevos de un estilo, con las reglas de su base. `backgrounds: null` los saca. */
 export function parseStyleSettings(
   base: StyleBase,
   raw: unknown,
@@ -367,10 +422,20 @@ export function parseStyleSettings(
     nameFont: read("nameFont"),
     linkShape: read("linkShape"),
     radius: read("radius"),
+    ...withBackgrounds(read("backgrounds")),
   });
-  if (!parsed.ok) return parsed;
-  const { colors, nameFont, linkShape, radius } = parsed.value;
-  return ok({ colors, nameFont, linkShape, radius });
+  return parsed.ok ? ok(settingsOf(parsed.value)) : parsed;
+}
+
+/** La clave `backgrounds` solo si hay fondos: así se guarda y se compara igual. */
+function withBackgrounds<Value>(backgrounds: Value) {
+  return backgrounds === undefined || backgrounds === null ? {} : { backgrounds };
+}
+
+/** Los ajustes de un estilo, sin su nombre ni su base: lo que se guarda como tokens. */
+export function settingsOf(style: StyleSettings): StyleSettings {
+  const { colors, nameFont, linkShape, radius, backgrounds } = style;
+  return { colors, nameFont, linkShape, radius, ...withBackgrounds(backgrounds) };
 }
 
 /** Si dos estilos tienen los mismos ajustes. */
@@ -379,6 +444,7 @@ export function sameSettings(first: StyleSettings, second: StyleSettings): boole
     first.nameFont === second.nameFont &&
     first.linkShape === second.linkShape &&
     first.radius === second.radius &&
+    sameBackgrounds(first.backgrounds, second.backgrounds) &&
     STYLE_MODES.every((mode) =>
       STYLE_COLOR_NAMES.every((name) => first.colors[mode][name] === second.colors[mode][name]),
     )
@@ -402,15 +468,14 @@ export function parseStyleName(raw: unknown): Result<{ readonly name: string }, 
 
 /** "Duplicar": todo igual, con un nombre que entra en el máximo. */
 export function copyOfStyle(style: CustomStyleTokens): CustomStyleTokens {
-  const { base, colors, nameFont, linkShape, radius } = style;
   const name = toSafeLine(`Copia de ${style.name}`, NAME_MAX_LENGTH) ?? "Copia";
-  return { name, base, colors, nameFont, linkShape, radius };
+  return { name, base: style.base, ...settingsOf(style) };
 }
 
 // ── CSS ─────────────────────────────────────────────────────────────────────
 
-function declarations(colors: StyleColors): string {
-  const tokens = deriveTokens(colors);
+function declarations(colors: StyleColors, backdrops: readonly string[]): string {
+  const tokens = deriveTokens(colors, backdrops);
   const scheme = luminance(tokens.bg) > 0.18 ? "light" : "dark";
   return (
     `color-scheme:${scheme};` +
@@ -434,13 +499,19 @@ export function customStyleCss(id: string, style: CustomStyleLook): string {
   if (!UUID.test(id)) throw new Error("estilo propio: id inválido");
   // Solo lo que llega al CSS (la tipografía y la forma van en atributos, ya
   // resueltas por `appearanceWithStyle`).
-  const checked = CssInputSchema.safeParse({ colors: style.colors, radius: style.radius });
+  const checked = CssInputSchema.safeParse({
+    colors: style.colors,
+    radius: style.radius,
+    backgrounds: style.backgrounds,
+  });
   if (!checked.success) throw new Error("estilo propio: tokens inválidos");
-  const { colors, radius } = checked.data;
+  const { colors, radius, backgrounds } = checked.data;
+  const declared = (mode: StyleMode) =>
+    declarations(colors[mode], backdropsOf(mode, colors[mode], backgrounds));
   const selector = `[data-theme][data-custom-style="${id}"]`;
-  const light = declarations(colors.light);
+  const light = declared("light");
   return (
-    `${selector}{${declarations(colors.dark)}--radius-md:${String(radius)}px;}` +
+    `${selector}{${declared("dark")}--radius-md:${String(radius)}px;}` +
     `${selector}[data-mode="light"]{${light}}` +
     `@media (prefers-color-scheme:light){${selector}[data-mode="auto"]{${light}}}`
   );

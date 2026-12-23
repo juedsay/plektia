@@ -45,7 +45,9 @@ const justSaved = Astro.url.searchParams.has("guardado") && !saved;
 // Los ajustes, los avisos y la vista previa salen de lo enviado; lo que tiene un
 // error, de lo guardado (su campo muestra igual lo que se escribió).
 const shown = style && failure ? sentStyleSettings(style.base, style, sent) : style;
-const report = shown ? contrastReport(shown.colors) : { meetsAaa: true, issues: [] };
+const report = shown
+  ? contrastReport(shown.colors, shown.backgrounds)
+  : { meetsAaa: true, issues: [] };
 
 const MODE_NAMES = { dark: "Oscuro", light: "Claro" } as const;
 const COLOR_LABELS: Readonly<Record<StyleColorName, { name: string; hint: string }>> = {

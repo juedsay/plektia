@@ -33,7 +33,7 @@ export class InMemoryCustomStyleRepository implements CustomStyleReader, CustomS
     const created: CustomStyle = {
       ...style,
       id: id ?? `00000000-0000-4000-8000-${String(this.nextId++).padStart(12, "0")}`,
-      meetsAaa: contrastReport(style.colors).meetsAaa,
+      meetsAaa: contrastReport(style.colors, style.backgrounds).meetsAaa,
       version: 1,
       pages: [],
     };
@@ -50,8 +50,14 @@ export class InMemoryCustomStyleRepository implements CustomStyleReader, CustomS
     version: number,
     settings: StyleSettings,
   ): Promise<Result<CustomStyle, WriteError>> {
-    const { meetsAaa } = contrastReport(settings.colors);
-    return Promise.resolve(this.update(id, version, { ...settings, meetsAaa }));
+    const { meetsAaa } = contrastReport(settings.colors, settings.backgrounds);
+    // Los ajustes se reemplazan enteros, como el jsonb: sin `backgrounds`, se van.
+    const updated = this.update(id, version, { meetsAaa });
+    if (!updated.ok) return Promise.resolve(updated);
+    const { name, base, version: newVersion, pages } = updated.value;
+    const replaced = { id, name, base, version: newVersion, pages, meetsAaa, ...settings };
+    this.styles = this.styles.map((style) => (style.id === id ? replaced : style));
+    return Promise.resolve(ok(replaced));
   }
 
   private update(

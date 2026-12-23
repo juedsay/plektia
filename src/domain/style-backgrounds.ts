@@ -1,0 +1,66 @@
+// Los fondos de un estilo propio (SPEC-style-backgrounds): en toda la página o por
+// zonas, con un color, una imagen o las dos cosas. Sin dependencias, como
+// style-colors: el editor lo usa en el navegador. Nunca hay una URL ni CSS: una
+// imagen es un id, y su ruta la arma Plektia.
+import type { StyleMode } from "@/domain/style-colors";
+
+/** Las zonas de "Por zonas", de arriba abajo. */
+export const BACKGROUND_ZONES = ["header", "body", "footer"] as const;
+export type BackgroundZoneName = (typeof BACKGROUND_ZONES)[number];
+
+/** La imagen cubre la zona o se repite como mosaico. */
+export const IMAGE_FITS = ["cover", "tile"] as const;
+export type ImageFit = (typeof IMAGE_FITS)[number];
+
+/** Cuánto tapa el velo, en %: 0 deja ver la imagen entera; 100, solo el color. */
+export const MAX_VEIL = 100;
+
+export interface BackgroundImage {
+  readonly id: string;
+  /** Otra imagen para el modo oscuro; sin ella, va la misma en los dos. */
+  readonly darkId: string | null;
+  readonly fit: ImageFit;
+  readonly veil: number;
+}
+
+/** Lo que es `null` usa el fondo del estilo (el color) o no va (la imagen). */
+export interface BackgroundZone {
+  readonly color: Readonly<Record<StyleMode, string>> | null;
+  readonly image: BackgroundImage | null;
+}
+
+export type Backgrounds =
+  | { readonly scope: "page"; readonly page: BackgroundZone }
+  | ({ readonly scope: "zones" } & Readonly<Record<BackgroundZoneName, BackgroundZone>>);
+
+/** Las zonas que define un estilo; sin fondos, ninguna. */
+export function zonesOf(backgrounds: Backgrounds | undefined): readonly BackgroundZone[] {
+  if (!backgrounds) return [];
+  return backgrounds.scope === "page"
+    ? [backgrounds.page]
+    : BACKGROUND_ZONES.map((name) => backgrounds[name]);
+}
+
+function sameZone(first: BackgroundZone, second: BackgroundZone): boolean {
+  return (
+    first.color?.dark === second.color?.dark &&
+    first.color?.light === second.color?.light &&
+    first.image?.id === second.image?.id &&
+    first.image?.darkId === second.image?.darkId &&
+    first.image?.fit === second.image?.fit &&
+    first.image?.veil === second.image?.veil
+  );
+}
+
+/** Si dos estilos tienen los mismos fondos. */
+export function sameBackgrounds(
+  first: Backgrounds | undefined,
+  second: Backgrounds | undefined,
+): boolean {
+  if (first?.scope !== second?.scope) return false;
+  const others = zonesOf(second);
+  return zonesOf(first).every((zone, index) => {
+    const other = others[index];
+    return other !== undefined && sameZone(zone, other);
+  });
+}

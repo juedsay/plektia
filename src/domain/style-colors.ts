@@ -1,6 +1,12 @@
 // Los colores de un estilo propio (SPEC-custom-styles): los que se eligen, los que
 // se derivan y el contraste. Sin dependencias: el editor usa este mismo código en
 // el navegador para avisar mientras se elige.
+import {
+  MAX_VEIL,
+  zonesOf,
+  type Backgrounds,
+  type BackgroundZone,
+} from "@/domain/style-backgrounds";
 
 /** Los cinco colores que elige el dueño en cada modo; el resto se deriva. */
 export const STYLE_COLOR_NAMES = ["bg", "surface", "fg", "accent", "live"] as const;
@@ -59,6 +65,33 @@ function mix(top: string, bottom: string, amount: number): string {
     .join("")}`;
 }
 
+/**
+ * Los colores que puede haber detrás del texto en una zona. Con imagen no se mira
+ * la foto: van los dos extremos, un píxel blanco y uno negro detrás del velo.
+ * Cualquier otro píxel queda entre los dos, así que si el texto se lee sobre ambos,
+ * se lee sobre cualquier imagen.
+ */
+function zoneBackdrops(zone: BackgroundZone, mode: StyleMode, bg: string): readonly string[] {
+  const color = zone.color?.[mode] ?? bg;
+  if (zone.image) {
+    const amount = zone.image.veil / MAX_VEIL;
+    return [mix(color, "#ffffff", amount), mix(color, "#000000", amount)];
+  }
+  return zone.color ? [color] : [];
+}
+
+/** Los fondos de un modo que se suman al del estilo (sin fondos propios, ninguno). */
+export function backdropsOf(
+  mode: StyleMode,
+  colors: StyleColors,
+  backgrounds: Backgrounds | undefined,
+): readonly string[] {
+  return zonesOf(backgrounds).flatMap((zone) => zoneBackdrops(zone, mode, colors.bg));
+}
+
+/** Un link destacado sobre un fondo: teñido con el acento. */
+const highlightOver = (accent: string, under: string) => mix(accent, under, HIGHLIGHT_TINT);
+
 /** Los tokens de DESIGN.md de un modo, derivados de sus cinco colores. */
 export type DerivedTokens = Readonly<
   Record<
@@ -82,28 +115,33 @@ export type DerivedTokens = Readonly<
 
 /**
  * El texto apagado: el más suave (el más mezclado con el fondo) que sigue
- * cumpliendo AAA contra el fondo, la superficie y un destacado. Si ni el texto
- * pleno cumple, va al 80 %: el aviso lo marca en el texto.
+ * cumpliendo AAA contra el fondo, la superficie, un destacado y los fondos de las
+ * zonas (es uno solo por modo). Si ni el texto pleno cumple, va al 80 %: el aviso
+ * lo marca en el texto.
  */
-function mutedOf(colors: StyleColors): string {
+function mutedOf(colors: StyleColors, backdrops: readonly string[]): string {
   const { bg, surface, fg, accent } = colors;
-  const highlighted = mix(accent, bg, HIGHLIGHT_TINT);
+  const unders = [bg, surface, ...backdrops];
+  for (const under of [bg, ...backdrops]) unders.push(highlightOver(accent, under));
   for (let step = 60; step <= 100; step++) {
     const candidate = mix(fg, bg, step / 100);
-    if ([bg, surface, highlighted].every((under) => contrast(candidate, under) >= AAA_RATIO)) {
+    if (unders.every((under) => contrast(candidate, under) >= AAA_RATIO)) {
       return candidate;
     }
   }
   return mix(fg, bg, 0.8);
 }
 
-export function deriveTokens(colors: StyleColors): DerivedTokens {
+export function deriveTokens(
+  colors: StyleColors,
+  backdrops: readonly string[] = [],
+): DerivedTokens {
   const { bg, surface, fg, accent, live } = colors;
   return {
     bg,
     surface,
     fg,
-    "fg-muted": mutedOf(colors),
+    "fg-muted": mutedOf(colors, backdrops),
     line: mix(fg, bg, 0.28),
     "line-soft": mix(fg, bg, 0.12),
     accent,
@@ -131,21 +169,32 @@ interface Check {
  * Los pares de theme-tokens.test.ts que dependen de cada color movible: el texto
  * (y el texto apagado, que sale de él) y el en vivo, sobre el fondo, la
  * superficie y un destacado teñido con el acento; el en vivo con su tinta; y el
- * acento sobre el fondo y la superficie. Cada par es del color que se mueve para
- * arreglarlo.
+ * acento sobre el fondo y la superficie. Los fondos de las zonas se miden igual
+ * que el del estilo, que sigue contando: también es el de los botones y la
+ * selección. Cada par es del color que se mueve para arreglarlo.
  */
-function checksOf(color: FixableColor, colors: StyleColors): readonly Check[] {
-  const tokens = deriveTokens(colors);
-  const highlighted = mix(tokens.accent, tokens.bg, HIGHLIGHT_TINT);
+function checksOf(
+  color: FixableColor,
+  colors: StyleColors,
+  backdrops: readonly string[],
+): readonly Check[] {
+  const tokens = deriveTokens(colors, backdrops);
   const over = (top: keyof DerivedTokens, bottoms: readonly (keyof DerivedTokens)[]) => [
     ...bottoms.map((bottom) => ({
       pair: `${top}/${bottom}`,
       ratio: contrast(tokens[top], tokens[bottom]),
     })),
+    ...backdrops.map((under) => ({
+      pair: `${top}/backdrop`,
+      ratio: contrast(tokens[top], under),
+    })),
     // Un texto también se lee sobre un link destacado, teñido con el acento.
     ...(top === "accent"
       ? []
-      : [{ pair: `${top}/highlight`, ratio: contrast(tokens[top], highlighted) }]),
+      : [tokens.bg, ...backdrops].map((under) => ({
+          pair: `${top}/highlight`,
+          ratio: contrast(tokens[top], highlightOver(tokens.accent, under)),
+        }))),
   ];
   if (color === "fg")
     return [...over("fg", ["bg", "surface"]), ...over("fg-muted", ["bg", "surface"])];
@@ -162,7 +211,11 @@ const meets = (checks: readonly Check[]) => checks.every((check) => check.ratio 
  * El tono más cercano de `colors[color]` que cumple, moviéndolo hacia el negro o
  * hacia el blanco (el que pida el cambio más chico). `null` si ninguno alcanza.
  */
-function nearestCompliant(color: FixableColor, colors: StyleColors): string | null {
+function nearestCompliant(
+  color: FixableColor,
+  colors: StyleColors,
+  backdrops: readonly string[],
+): string | null {
   const original = colors[color];
   let best: { amount: number; hex: string } | null = null;
   for (const target of ["#000000", "#ffffff"]) {
@@ -170,7 +223,7 @@ function nearestCompliant(color: FixableColor, colors: StyleColors): string | nu
       const amount = step / 100;
       if (best && amount >= best.amount) break;
       const candidate = mix(target, original, amount);
-      if (meets(checksOf(color, { ...colors, [color]: candidate }))) {
+      if (meets(checksOf(color, { ...colors, [color]: candidate }, backdrops))) {
         best = { amount, hex: candidate };
         break;
       }
@@ -197,20 +250,49 @@ export interface ContrastReport {
 }
 
 /** Qué no llega a AAA en cada modo, y cómo arreglarlo. */
-export function contrastReport(colors: Readonly<Record<StyleMode, StyleColors>>): ContrastReport {
+export function contrastReport(
+  colors: Readonly<Record<StyleMode, StyleColors>>,
+  backgrounds?: Backgrounds,
+): ContrastReport {
   const issues: ContrastIssue[] = [];
   for (const mode of ["dark", "light"] as const) {
+    const backdrops = backdropsOf(mode, colors[mode], backgrounds);
     for (const color of ["fg", "accent", "live"] as const) {
-      const failing = checksOf(color, colors[mode]).filter((check) => check.ratio < AAA_RATIO);
+      const failing = checksOf(color, colors[mode], backdrops).filter(
+        (check) => check.ratio < AAA_RATIO,
+      );
       if (failing.length === 0) continue;
       issues.push({
         mode,
         color,
         failing,
         ratio: Math.min(...failing.map((check) => check.ratio)),
-        suggestion: nearestCompliant(color, colors[mode]),
+        suggestion: nearestCompliant(color, colors[mode], backdrops),
       });
     }
   }
   return { meetsAaa: issues.length === 0, issues };
+}
+
+/**
+ * El velo con el que arranca una imagen: el menor con el que el texto, el acento y
+ * el en vivo se leen sobre cualquier foto, en los dos modos. Si ni el color solo
+ * alcanza, 100. El texto apagado no se mira: sale de `fg`, y en el peor caso es `fg`.
+ */
+export function minimumVeil(
+  colors: Readonly<Record<StyleMode, StyleColors>>,
+  zoneColor: BackgroundZone["color"],
+): number {
+  const readable = (veil: number) =>
+    STYLE_MODES.every((mode) => {
+      const { bg, fg, accent, live } = colors[mode];
+      const image = { id: "", darkId: null, fit: "cover", veil } as const;
+      return zoneBackdrops({ color: zoneColor, image }, mode, bg).every(
+        (under) =>
+          [fg, accent, live].every((top) => contrast(top, under) >= AAA_RATIO) &&
+          [fg, live].every((top) => contrast(top, highlightOver(accent, under)) >= AAA_RATIO),
+      );
+    });
+  for (let veil = 0; veil < MAX_VEIL; veil++) if (readable(veil)) return veil;
+  return MAX_VEIL;
 }

@@ -279,6 +279,27 @@ describe("updateStyle", () => {
     });
   });
 
+  it("los fondos se guardan, quedan si el pedido no los trae y `null` los saca", async () => {
+    const { update, input } = await styleInUse();
+    const backgrounds = {
+      scope: "page",
+      page: { color: { dark: "#101010", light: "#fafafa" }, image: null },
+    };
+    const saved = await update({ ...input, backgrounds });
+    expect(saved).toMatchObject({ ok: true, value: { backgrounds, version: 2 } });
+    // El mismo pedido otra vez (doble clic): ya está hecho.
+    expect(await update({ ...input, backgrounds })).toMatchObject({
+      ok: true,
+      value: { version: 2 },
+    });
+    expect(await update({ ...input, version: 2, radius: 4 })).toMatchObject({
+      ok: true,
+      value: { backgrounds, radius: 4 },
+    });
+    const removed = await update({ ...input, version: 3, backgrounds: null });
+    expect(removed.ok && "backgrounds" in removed.value).toBe(false);
+  });
+
   it("un estilo que no existe", async () => {
     const { update, input } = await styleInUse();
     expect(await update({ ...input, id: REQUEST_ID })).toEqual({ ok: false, error: "not_found" });
