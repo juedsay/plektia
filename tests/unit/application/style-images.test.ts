@@ -5,7 +5,7 @@ import { updateStyle } from "@/application/styles/update-style";
 import { uploadStyleImage } from "@/application/styles/upload-style-image";
 import { startingStyle } from "@/domain/custom-style";
 import type { Backgrounds } from "@/domain/style-backgrounds";
-import { STYLE_IMAGE_LIMIT, STYLE_IMAGE_MAX_BYTES } from "@/domain/style-image";
+import { STYLE_IMAGE_LIMITS, STYLE_IMAGE_MAX_BYTES } from "@/domain/style-image";
 
 import { jpeg, SVG_WITH_SCRIPT, webp } from "../../support/webp";
 import { InMemoryAvatarStorage } from "./fakes/in-memory-avatar-storage";
@@ -114,17 +114,50 @@ describe("uploadStyleImage", () => {
     expect(files.files.size).toBe(0);
   });
 
-  it(`hasta ${String(STYLE_IMAGE_LIMIT)}, sin contar las abandonadas hace más de un día`, async () => {
-    for (let index = 0; index < STYLE_IMAGE_LIMIT; index++) {
-      images.add(`1a9e0000-0000-4000-8000-1000000000${String(index).padStart(2, "0")}`, {
-        createdAt: hoursAgo(index === 0 ? 25 : 23),
-        inUse: index === 1,
+  describe("con la cuenta llena", () => {
+    const full = (change: (index: number) => { inUse?: boolean; createdAt?: Date }) =>
+      Array.from(
+        { length: STYLE_IMAGE_LIMITS.member },
+        (_, index) =>
+          images.add(`1a9e0000-0000-4000-8000-10000000000${String(index)}`, {
+            createdAt: hoursAgo(10 - index),
+            ...change(index),
+          }).id,
+      );
+    const ids = () => images.images.map((image) => image.id);
+
+    it("si todas están en uso, se rechaza y dice qué hacer", async () => {
+      const own = full(() => ({ inUse: true }));
+      expect(await upload({ id: ID }, photo())).toMatchObject({
+        ok: false,
+        error: { fields: { image: expect.stringContaining("Sacá una de un estilo") as string } },
       });
-    }
-    // La abandonada se borra y deja un lugar; después, ya no hay.
-    expect((await upload({ id: ID }, photo())).ok).toBe(true);
-    expect(images.images).toHaveLength(STYLE_IMAGE_LIMIT);
-    expect(await upload({ id: OTHER_ID }, photo())).toEqual({ ok: false, error: "limit_reached" });
+      expect(ids()).toEqual(own);
+      expect(files.files.size).toBe(0);
+    });
+
+    it("la nueva reemplaza a la más vieja sin usar, y a ninguna otra", async () => {
+      const own = full((index) => ({ inUse: index === 0 }));
+      expect((await upload({ id: ID }, photo())).ok).toBe(true);
+      expect(ids()).toEqual([own[0], own[2], own[3], own[4], ID]);
+    });
+
+    it("no toca las elegidas en el editor sin guardar", async () => {
+      const own = full((index) => ({ inUse: index === 0 }));
+      const keep = own.slice(1, 4).join(",");
+      expect((await upload({ id: ID, keep }, photo())).ok).toBe(true);
+      expect(ids()).toEqual([...own.slice(0, 4), ID]);
+
+      const all = { id: OTHER_ID, keep: ids().join(",") };
+      expect((await upload(all, photo())).ok).toBe(false);
+      expect(images.images).toHaveLength(STYLE_IMAGE_LIMITS.member);
+    });
+
+    it("primero se van las abandonadas hace más de un día", async () => {
+      const own = full((index) => (index === 3 ? { createdAt: hoursAgo(25) } : {}));
+      expect((await upload({ id: ID }, photo())).ok).toBe(true);
+      expect(ids()).toEqual([...own.filter((_, index) => index !== 3), ID]);
+    });
   });
 
   it("una que quedó a medio borrar se termina de borrar, y su id se puede volver a subir", async () => {

@@ -50,7 +50,8 @@ function requestIdOf(file: File): string {
   return id;
 }
 
-export async function saveStyleImage(file: File): Promise<SavedImage> {
+/** `keep`: las imágenes elegidas en el editor, que no se borran para hacer lugar. */
+export async function saveStyleImage(file: File, keep: readonly string[]): Promise<SavedImage> {
   // Un archivo enorme se rechaza sin leerlo.
   if (file.size > SOURCE_MAX_BYTES) return failed(sourceErrorMessage("too_heavy"));
   const check = checkSource(file.size, new Uint8Array(await file.arrayBuffer()));
@@ -77,6 +78,7 @@ export async function saveStyleImage(file: File): Promise<SavedImage> {
 
   const form = new FormData();
   form.set("id", requestIdOf(file));
+  form.set("keep", keep.join(","));
   form.set("small", small);
   form.set("large", large);
   const { data, error } = await actions.styles.uploadImage(form);

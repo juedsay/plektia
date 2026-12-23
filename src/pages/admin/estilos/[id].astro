@@ -9,7 +9,7 @@ import { listStyles } from "@/application/styles/list-styles";
 import { contrastReport, MAX_RADIUS } from "@/domain/custom-style";
 import { areaOf, type BackgroundArea } from "@/domain/style-backgrounds";
 import { STYLE_COLOR_NAMES, STYLE_MODES, type StyleColorName } from "@/domain/style-colors";
-import { styleImageUrl } from "@/domain/style-image";
+import { STYLE_IMAGE_LIMITS, styleImageUrl } from "@/domain/style-image";
 import { STYLE_BASE_RULES } from "@/domain/theme";
 import { loadWorkspace } from "@/ui/admin/workspace";
 import BackgroundImageFields from "@/ui/components/admin/BackgroundImageFields.astro";
@@ -280,8 +280,8 @@ const AREA_LABELS: Readonly<Record<BackgroundArea, { name: string; hint: string 
             {fields[SCOPE_FIELD] && <p class="field-error">{fields[SCOPE_FIELD]}</p>}
             <div class="style-image-help">
               <p class="field-hint" id="background-image-hint">
-                Imágenes: JPEG, PNG o WebP de hasta 5 MB. Se les borran los datos de la cámara y la
-                ubicación.
+                Imágenes: JPEG, PNG o WebP de hasta 5 MB, y hasta {STYLE_IMAGE_LIMITS[account.role]}
+                entre todos tus estilos. Se les borran los datos de la cámara y la ubicación.
               </p>
               <noscript>
                 <p class="field-hint">Para elegir una imagen necesitás JavaScript.</p>

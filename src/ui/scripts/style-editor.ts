@@ -116,7 +116,7 @@ function veilControls(form: HTMLFormElement): readonly VeilControl[] {
 
 interface Options {
   /** Guarda una imagen de fondo elegida (la parte que habla con el servidor). */
-  readonly saveImage: (file: File) => Promise<SavedImage>;
+  readonly saveImage: (file: File, keep: readonly string[]) => Promise<SavedImage>;
   /** Carga la URL en el marco (en los tests, se registra). */
   readonly load?: (frame: HTMLIFrameElement, url: string) => void;
 }

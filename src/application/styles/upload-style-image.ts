@@ -6,7 +6,6 @@ import { invalidInput } from "@/domain/errors";
 import { err, ok } from "@/domain/result";
 import {
   inspectStyleImagePair,
-  STYLE_IMAGE_LIMIT,
   STYLE_IMAGE_MAX_BYTES,
   STYLE_IMAGE_SIZES,
   styleImageErrorMessage,
@@ -26,14 +25,27 @@ interface UploadedFile {
  */
 const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;
 
+const FULL =
+  "Ya usás todas las imágenes de tu cuenta. Sacá una de un estilo, guardá los cambios y probá de nuevo.";
+
+/** Los ids de `keep`. Solo se comparan con los de la cuenta: no hace falta validarlos. */
+function keptIdsOf(raw: unknown): ReadonlySet<string> {
+  const keep = typeof raw === "object" && raw !== null && "keep" in raw ? raw.keep : "";
+  return new Set(typeof keep === "string" ? keep.toLowerCase().split(",") : []);
+}
+
 const rejected = (message: string) => err(invalidInput({ image: message }));
 
 /**
- * `{ id }` y los dos tamaños: guarda una imagen de fondo en la cuenta. Los vuelve
+ * `{ id, keep? }` y los dos tamaños: guarda una imagen de fondo en la cuenta. Los vuelve
  * a validar con sus bytes, y el nombre de los archivos lo elige Plektia. El `id`
  * lo genera el panel: un doble clic o un reintento llega con el mismo y no crea
  * otra. De paso borra las que se subieron hace más de un día y no usa nadie, y las
  * que quedaron a medio borrar.
+ *
+ * Con la cuenta llena, le deja su lugar la más vieja que no usa ningún estilo: así
+ * probar varias antes de guardar no gasta el tope. `keep` son los ids (separados
+ * por comas) que el editor tiene elegidos y todavía no guardó: esos no se tocan.
  */
 export function uploadStyleImage(deps: StyleImageDeps & { readonly now?: () => Date }) {
   const { images, files, now = () => new Date() } = deps;
@@ -65,10 +77,18 @@ export function uploadStyleImage(deps: StyleImageDeps & { readonly now?: () => D
         discarded || (!inUse && now().getTime() - createdAt.getTime() > ABANDONED_AFTER_MS);
       const abandoned = own.filter(isAbandoned);
       await Promise.all(abandoned.map((candidate) => removeImage(deps, candidate)));
-      // Aviso rápido; el tope real lo aplica la base (también con altas simultáneas).
-      if (own.length - abandoned.length >= STYLE_IMAGE_LIMIT) return err("limit_reached");
 
-      const registered = await images.register(id, format.value);
+      let registered = await images.register(id, format.value);
+      if (!registered.ok && registered.error === "limit_reached") {
+        const kept = keptIdsOf(raw);
+        const [oldest] = own
+          .filter((other) => !other.inUse && !isAbandoned(other) && !kept.has(other.id))
+          .sort((one, other) => one.createdAt.getTime() - other.createdAt.getTime());
+        if (!oldest) return rejected(FULL);
+        await removeImage(deps, oldest);
+        registered = await images.register(id, format.value);
+        if (!registered.ok && registered.error === "limit_reached") return rejected(FULL);
+      }
       if (registered.ok) image = registered.value;
       else {
         // Dos envíos simultáneos: el otro la anotó primero con este mismo id.

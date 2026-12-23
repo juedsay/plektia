@@ -495,7 +495,7 @@ export const server = {
       },
     }),
     /**
-     * `{ id, small, large }`: una imagen de fondo, en los dos tamaños que el panel
+     * `{ id, small, large, keep? }`: una imagen de fondo, en los dos tamaños que el panel
      * re-codificó en el navegador. Se vuelven a validar con sus bytes. El estilo la
      * usa recién al guardarlo. Devuelve su dirección, para mostrarla en el editor.
      */

@@ -310,7 +310,7 @@ function setup() {
   if (!form || !frame) throw new Error("falta el formulario o el marco");
   const load = vi.fn<(frame: HTMLIFrameElement, url: string) => void>();
   connectUnsavedChanges(form);
-  const saveImage = vi.fn<(file: File) => Promise<SavedImage>>();
+  const saveImage = vi.fn<(file: File, keep: readonly string[]) => Promise<SavedImage>>();
   connectStyleEditor(form, frame, { load, saveImage });
   const find = (selector: string): HTMLElement => {
     const found = form.querySelector<HTMLElement>(selector);
@@ -546,6 +546,8 @@ describe("las imágenes de fondo en el editor", () => {
     choose(dark.file);
     await vi.advanceTimersByTimeAsync(0);
     expect(dark.value.value).toBe(OTHER_IMAGE_ID);
+    // Al subir la segunda, avisa que la primera sigue elegida.
+    expect(saveImage.mock.lastCall?.[1]).toEqual([IMAGE_ID]);
 
     main.remove.click();
     expect([main.value.value, dark.value.value]).toEqual(["", ""]);

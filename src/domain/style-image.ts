@@ -12,8 +12,8 @@ import { err, ok, type Result } from "@/domain/result";
 
 export type StyleImageFormat = AvatarFormat;
 
-/** Hasta cuántas guarda una cuenta (la base aplica el mismo tope). */
-export const STYLE_IMAGE_LIMIT = 30;
+/** Hasta cuántas guarda una cuenta según su rol. Lo aplica la base; acá, para decirlo. */
+export const STYLE_IMAGE_LIMITS = { member: 5, owner: 30 } as const;
 
 /** Los dos tamaños, por su lado mayor en píxeles: el del celular y el de escritorio. */
 export const STYLE_IMAGE_SIZES = [800, 1600] as const;

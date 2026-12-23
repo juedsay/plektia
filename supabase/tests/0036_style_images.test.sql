@@ -1,10 +1,10 @@
 -- Las imágenes de fondo (SPEC-style-backgrounds, tarea 40d): RLS y grants, tope
--- de 30, archivos solo de imágenes registradas, imágenes solo del dueño en un
+-- por cuenta, archivos solo de imágenes registradas, imágenes solo del dueño en un
 -- estilo, y ninguna en uso se borra.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(43);
 
 create function pg_temp.login(uid uuid, client_id text default null)
 returns void language sql as $$
@@ -180,11 +180,21 @@ reset role;
 -- ── Tope ─────────────────────────────────────────────────────────────────────
 select pg_temp.login('22222222-2222-4222-8222-222222222222');
 select lives_ok(
-  $$ insert into public.style_images (format) select 'webp' from generate_series(1, 30) $$,
-  'hasta 30 por cuenta');
+  $$ insert into public.style_images (format) select 'webp' from generate_series(1, 5) $$,
+  'hasta 5 por cuenta');
 select throws_ok(
   $$ insert into public.style_images (format) values ('webp') $$,
-  'PL429', null, 'la 31 se rechaza');
+  'PL429', null, 'la 6 se rechaza');
+reset role;
+-- La cuenta admin tiene todas las funcionalidades: llega al máximo de 30.
+select pg_temp.login('11111111-1111-4111-8111-111111111111');
+select lives_ok(
+  $$ insert into public.style_images (format)
+     select 'webp' from generate_series(1, 30 - (select count(*)::int from public.style_images)) $$,
+  'la admin, hasta 30');
+select throws_ok(
+  $$ insert into public.style_images (format) values ('webp') $$,
+  'PL429', null, 'y la 31 también se rechaza');
 reset role;
 
 -- ── Baja de la cuenta ────────────────────────────────────────────────────────
@@ -193,7 +203,7 @@ select pg_temp.login('22222222-2222-4222-8222-222222222222');
 delete from public.style_images;
 reset role;
 select is((select count(*)::int from public.style_images
-           where owner_id = '22222222-2222-4222-8222-222222222222'), 30,
+           where owner_id = '22222222-2222-4222-8222-222222222222'), 5,
   'una cuenta dada de baja no escribe');
 
 -- Borrar la cuenta se lleva sus estilos y sus imágenes, aunque estén en uso.
