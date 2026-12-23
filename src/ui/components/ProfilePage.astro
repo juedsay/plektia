@@ -47,7 +47,7 @@ const listedCount =
 >
   <ProfileHeader page={page} brand={brand} />
   {/* El beacon de estadísticas cuenta visitas y clics de esta página; en la vista previa, nada. */}
-  <div data-stats-handle={preview ? undefined : page.handle}>
+  <div class="page-body" data-stats-handle={preview ? undefined : page.handle}>
     <IconRow links={iconLinksOf(page)} />
     <HighlightCards links={topLinksOf(page)} />
     <div

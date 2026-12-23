@@ -4,6 +4,95 @@
   padding: 0 var(--space-5) var(--space-8);
 }
 
+/*
+ * Fondos por zonas de un estilo propio (SPEC-style-backgrounds): el encabezado
+ * (la barra y la identidad), el cuerpo y el pie. Cada zona pinta todo el ancho de
+ * la ventana y el contenido sigue en su columna. El fondo va en un elemento
+ * aparte, primero en el HTML, porque el encabezado junta dos bloques. Los colores
+ * (`--zone-*`) los declara el estilo; en su zona, cada uno es el `--color-bg`.
+ */
+body[data-zones] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+[data-zones] .page {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-columns:
+    minmax(var(--space-5), 1fr) minmax(0, calc(30rem - 2 * var(--space-5)))
+    minmax(var(--space-5), 1fr);
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+[data-zones] main {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: subgrid;
+  grid-row: 2 / 4;
+  grid-column: 1 / -1;
+}
+
+/* Aisladas: lo que un estilo pone detrás de su contenido queda sobre el fondo. */
+[data-zones] :is(.topbar, .identity, .page-body, .footer) {
+  grid-column: 2;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.zone-fill {
+  grid-column: 1 / -1;
+  background: var(--color-bg);
+}
+
+[data-zones] :is(.topbar, .identity, [data-zone="header"]) {
+  --color-bg: var(--zone-header);
+}
+
+[data-zones] :is(.page-body, [data-zone="body"]) {
+  --color-bg: var(--zone-body);
+  /* El trenzado del hilo se pinta del color del fondo que tiene atrás. */
+  --color-thread-twist: var(--zone-body);
+}
+
+[data-zones] :is(.footer, [data-zone="footer"]) {
+  --color-bg: var(--zone-footer);
+}
+
+.zone-fill[data-zone="header"] {
+  grid-row: 1 / 3;
+}
+
+.zone-fill[data-zone="body"] {
+  grid-row: 3;
+}
+
+.zone-fill[data-zone="footer"] {
+  grid-row: 4;
+}
+
+[data-zones] .topbar {
+  grid-row: 1;
+}
+
+/* Aire contra el borde de cada zona: ahora se ve dónde termina. */
+[data-zones] .identity {
+  padding-bottom: var(--space-6);
+}
+
+[data-zones] .page-body {
+  padding-bottom: var(--space-10);
+}
+
+[data-zones] .footer {
+  grid-row: 4;
+  margin-top: 0;
+  padding: var(--space-4) 0 var(--space-6);
+}
+
 /* Barra superior: marca a la izquierda, compartir a la derecha. */
 .topbar {
   display: flex;

@@ -13,8 +13,10 @@ import { COLOR_MODES, parsePageSettings, type PageSettings } from "@/domain/page
 import { STYLE_COLOR_NAMES, STYLE_MODES } from "@/domain/style-colors";
 import { isAvailableTheme, isStyleBase, type StyleBase } from "@/domain/theme";
 import {
+  backgroundFields,
   colorField,
   customStyleIdOf,
+  SCOPE_FIELD,
   settingsFromFields,
   STYLE_DRAFT_PARAM,
 } from "@/ui/view/style-draft";
@@ -140,10 +142,12 @@ export function sentStyleSettings(
   sent: Readonly<Record<string, string>>,
 ): StyleSettings {
   const parsed = parseStyleSettings(base, settingsFromFields(sent));
-  // El formulario no manda los fondos: siguen siendo los guardados.
-  const withSavedBackgrounds = (settings: StyleSettings) => settingsOf({ ...saved, ...settings });
+  // Un formulario sin fondos no los borra: siguen siendo los guardados.
+  const withSavedBackgrounds = (settings: StyleSettings) =>
+    sent[SCOPE_FIELD] === undefined ? settingsOf({ ...saved, ...settings }) : settings;
   if (parsed.ok) return withSavedBackgrounds(parsed.value);
   const savedFields: Record<string, string> = {
+    ...backgroundFields(saved),
     nameFont: saved.nameFont,
     linkShape: saved.linkShape,
     radius: String(saved.radius),

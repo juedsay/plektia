@@ -969,6 +969,8 @@ Desde [SPEC-styles](SPEC-styles.md), los cuatro "temas" del contrato de tokens p
 
 Aparte está **Liso** (`liso`, [SPEC-style-backgrounds](SPEC-style-backgrounds.md)): la base de los estilos propios creados desde cero. No es una variante: no se ofrece en Página ni se guarda en `pages.theme`. No tiene pieza firma, hilo ni marcadores, admite las tres formas y las cuatro tipografías, y arranca con neutros que cumplen AAA. El en vivo se marca con un punto junto a su texto.
 
+**Fondos por zonas.** Cualquier estilo propio puede llevar un color para toda la página o uno por zona: encabezado (la barra y la identidad), cuerpo (atajos, destacados y links) y pie. Cada zona pinta todo el ancho de la ventana y el contenido sigue en su columna; una zona sin color usa el fondo del estilo. Dentro de su zona, el color es `--color-bg`: los anillos y los destacados lo siguen. La barra del navegador toma el color del encabezado. Sin fondos por zonas, la estructura de la página no cambia.
+
 | Familia | Variante (`data-theme`) | Estado | Pieza firma | Señal en vivo |
 |---|---|---|---|---|
 | Técnico | Patchera (`tecnico`) | construida | Hilo trenzado entre jacks | Jack lima que late |

@@ -3,16 +3,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicPage } from "@/application/ports/public-page-reader";
 import { startingStyle } from "@/domain/custom-style";
+import type { Backgrounds } from "@/domain/style-backgrounds";
 import { contrastReport, readHex, STYLE_COLOR_NAMES, STYLE_MODES } from "@/domain/style-colors";
 import { DRAFT_DELAY_MS } from "@/ui/scripts/draft-preview";
 import { connectStyleEditor } from "@/ui/scripts/style-editor";
 import { connectUnsavedChanges } from "@/ui/scripts/unsaved-changes";
-import { contrastSummary, issueText, ratioText } from "@/ui/view/contrast-text";
+import { backgroundWarning, contrastSummary, issueText, ratioText } from "@/ui/view/contrast-text";
 import { sentStyleSettings, withStyleDraft } from "@/ui/view/page-draft";
-import { colorField, settingsFromFields, stylePreviewUrl } from "@/ui/view/style-draft";
+import {
+  BACKGROUND_AREAS,
+  BACKGROUND_SCOPES,
+  backgroundField,
+  backgroundFields,
+  backgroundsFromFields,
+  colorField,
+  ownColorField,
+  SCOPE_FIELD,
+  settingsFromFields,
+  stylePreviewUrl,
+} from "@/ui/view/style-draft";
 
 const { colors, nameFont, linkShape, radius } = startingStyle("punto", "Mi lana");
 const SETTINGS = { colors, nameFont, linkShape, radius };
+
+const HEADER_ONLY: Backgrounds = {
+  scope: "zones",
+  header: { color: { dark: "#101820", light: "#f0f4ff" }, image: null },
+  body: { color: null, image: null },
+  footer: { color: null, image: null },
+};
 
 const PAGE: PublicPage = {
   handle: "juedsay",
@@ -100,6 +119,41 @@ describe("settingsFromFields", () => {
   });
 });
 
+describe("los fondos en el formulario", () => {
+  const WHOLE_PAGE: Backgrounds = { scope: "page", page: HEADER_ONLY.header };
+
+  it.each([
+    ["sin fondos", undefined, null],
+    ["toda la página", WHOLE_PAGE, WHOLE_PAGE],
+    ["por zonas", HEADER_ONLY, HEADER_ONLY],
+  ])("ida y vuelta: %s", (_name, backgrounds, expected) => {
+    const fields = backgroundFields({ colors, ...(backgrounds && { backgrounds }) });
+    expect(backgroundsFromFields(fields)).toEqual(expected);
+  });
+
+  it("un formulario sin fondos no los trae: al guardar quedan los que había", () => {
+    expect(backgroundsFromFields({})).toBeUndefined();
+    expect("backgrounds" in settingsFromFields({})).toBe(false);
+  });
+
+  it("lo mal escrito en una zona sin elegir no cuenta", () => {
+    const fields = { ...backgroundFields({ colors }), "backgrounds.footer.color.dark": "azul" };
+    expect(backgroundsFromFields({ ...fields, [SCOPE_FIELD]: "zones" })).toMatchObject({
+      footer: { color: null },
+    });
+  });
+
+  it("avisa solo si los colores del modo se leen mal encima", () => {
+    expect(backgroundWarning(colors.dark, colors.dark.bg)).toBe("");
+    expect(backgroundWarning(colors.dark, "#ffffff")).toContain("pide 7:1");
+  });
+
+  it("la vista previa los muestra", () => {
+    const url = stylePreviewUrl("punto", { ...SETTINGS, backgrounds: HEADER_ONLY }, "dark");
+    expect(withStyleDraft(PAGE, searchOf(url)).customStyle?.backgrounds).toEqual(HEADER_ONLY);
+  });
+});
+
 describe("sentStyleSettings", () => {
   const sent = (changes: Record<string, string>) => ({
     ...Object.fromEntries(
@@ -130,6 +184,30 @@ describe("sentStyleSettings", () => {
     });
   });
 
+  it("un fondo mal escrito vuelve al guardado, y los demás quedan", () => {
+    const saved = { ...SETTINGS, backgrounds: HEADER_ONLY };
+    const fields = sent({
+      ...backgroundFields(saved),
+      [ownColorField("footer")]: "on",
+      "backgrounds.header.color.dark": "azul",
+      "backgrounds.footer.color.dark": "#000000",
+    });
+    expect(sentStyleSettings("punto", saved, fields).backgrounds).toEqual({
+      ...HEADER_ONLY,
+      footer: { color: { dark: "#000000", light: colors.light.bg }, image: null },
+    });
+  });
+
+  it("si eligió no tener fondos y falló otro campo, sigue sin fondos", () => {
+    const saved = { ...SETTINGS, backgrounds: HEADER_ONLY };
+    const settings = sentStyleSettings(
+      "punto",
+      saved,
+      sent({ [SCOPE_FIELD]: "style", radius: "999" }),
+    );
+    expect(settings.backgrounds ?? null).toBeNull();
+  });
+
   it("sin nada de lo esperado, lo guardado", () => {
     expect(sentStyleSettings("punto", SETTINGS, {})).toEqual(SETTINGS);
   });
@@ -149,12 +227,27 @@ function setup() {
         </div>`,
       ).join("")}</div>`,
   ).join("");
+  const backgroundInputs = BACKGROUND_AREAS.map(
+    (area) =>
+      `<input type="checkbox" name="${ownColorField(area)}" />${STYLE_MODES.map(
+        (mode) => `
+        <div data-background-color="${backgroundField(area, mode)}">
+          <input type="color" value="${colors[mode].bg}" data-color-picker hidden />
+          <input name="${backgroundField(area, mode)}" value="${colors[mode].bg}" />
+          <p data-background-warning hidden></p>
+        </div>`,
+      ).join("")}`,
+  ).join("");
+  const scopes = BACKGROUND_SCOPES.map(
+    (scope) =>
+      `<input type="radio" name="${SCOPE_FIELD}" value="${scope}" ${scope === "style" ? "checked" : ""} />`,
+  ).join("");
   document.body.innerHTML = `
     <form data-base="punto">
       <p data-contrast-summary></p>
       <button type="button" data-mode-tab="dark" aria-selected="true"><i data-mode-issues></i></button>
       <button type="button" data-mode-tab="light" aria-selected="false"><i data-mode-issues></i></button>
-      ${colorFields}
+      ${colorFields}${scopes}${backgroundInputs}
       <input name="nameFont" value="${nameFont}" /><input name="linkShape" value="${linkShape}" />
       <input type="range" name="radius" min="0" max="24" value="12" /><output data-radius-value></output>
       <p data-unsaved-status></p><button type="button" data-discard hidden></button>
@@ -185,6 +278,7 @@ function setup() {
     form,
     load,
     find,
+    input,
     text,
     write,
     picker: input(`${root} [data-color-picker]`),
@@ -247,6 +341,33 @@ describe("connectStyleEditor", () => {
     await Promise.resolve();
     vi.advanceTimersByTime(DRAFT_DELAY_MS);
     expect(searchOf(String(load.mock.lastCall?.[1])).get("colorMode")).toBe("light");
+  });
+
+  it("un fondo de zona se ve en la vista previa y cuenta para el contraste", () => {
+    const { input, find, lastStyle } = setup();
+    const change = (selector: string) => {
+      input(selector).checked = true;
+      input(selector).dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const header = input('[name="backgrounds.header.color.dark"]');
+    const warning = find(
+      '[data-background-color="backgrounds.header.color.dark"] [data-background-warning]',
+    );
+    change(`[name="${SCOPE_FIELD}"][value="zones"]`);
+    change(`[name="${ownColorField("header")}"]`);
+    header.value = "#ffffff";
+    header.dispatchEvent(new Event("input", { bubbles: true }));
+    vi.advanceTimersByTime(DRAFT_DELAY_MS);
+    expect(lastStyle()?.backgrounds).toMatchObject({
+      header: { color: { dark: "#ffffff" } },
+      body: { color: null },
+    });
+    expect(warning.hidden).toBe(false);
+    expect(find("[data-contrast-summary]").textContent).toContain("contraste bajo");
+
+    // Sin fondos, el blanco escrito deja de contar.
+    change(`[name="${SCOPE_FIELD}"][value="style"]`);
+    expect(find("[data-contrast-summary]").textContent).toContain("se leen bien");
   });
 
   it("Descartar vuelve los colores, la paleta y los avisos a lo guardado", () => {

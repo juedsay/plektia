@@ -18,6 +18,7 @@ import {
   settingsOf,
   startingStyle,
   STYLE_MODES,
+  topColorOf,
 } from "@/domain/custom-style";
 import { STYLE_BASES } from "@/domain/theme";
 import { StyleTokensSchema } from "@/infrastructure/supabase/custom-style-tokens";
@@ -204,5 +205,51 @@ describe("el contraste con fondos", () => {
 
   it("si ni el color solo alcanza, el velo inicial es 100", () => {
     expect(minimumVeil(COLORS, { dark: "#808080", light: "#808080" })).toBe(100);
+  });
+});
+
+describe("el CSS de los fondos de color", () => {
+  const color = { dark: "#101820", light: "#f0f4ff" };
+  const cssOf = (backgrounds: Backgrounds) =>
+    customStyleCss(PAGE_CUSTOM_STYLE_ID, { ...startingStyle("liso", "Mío"), backgrounds });
+
+  it("en toda la página, el color pisa al del estilo en cada modo", () => {
+    const css = cssOf(wholePage({ color, image: null }));
+    for (const mode of STYLE_MODES) {
+      expect(css.lastIndexOf(`--color-bg:${color[mode]};`)).toBeGreaterThan(
+        css.indexOf(`--color-bg:${COLORS[mode].bg};`),
+      );
+    }
+    for (const mode of ["dark", "light"] as const) {
+      expect(css.lastIndexOf(`--color-thread-twist:${color[mode]};`)).toBeGreaterThan(
+        css.indexOf(`--color-thread-twist:${COLORS[mode].bg};`),
+      );
+    }
+    expect(css).not.toContain("--zone-");
+  });
+
+  it("por zonas, una sin color propio usa el del estilo", () => {
+    const css = cssOf({
+      scope: "zones",
+      header: { color, image: null },
+      body: EMPTY,
+      footer: EMPTY,
+    });
+    expect(css).toContain(
+      `--zone-header:#101820;--zone-body:${COLORS.dark.bg};--zone-footer:${COLORS.dark.bg};`,
+    );
+    expect(css).toContain("--zone-header:#f0f4ff;");
+  });
+
+  it("no emite un color sin validar", () => {
+    const forged = { dark: "#000;}*{x:y", light: "#ffffff" };
+    expect(() => cssOf(wholePage({ color: forged, image: null }))).toThrow();
+  });
+
+  it("la barra del navegador sigue lo de arriba: la página, el encabezado o el estilo", () => {
+    expect(topColorOf(wholePage({ color, image: null }), "dark", "#000000")).toBe("#101820");
+    expect(topColorOf(ZONES, "light", "#ffffff")).toBe("#f0f4ff");
+    expect(topColorOf({ ...ZONES, header: EMPTY }, "light", "#ffffff")).toBe("#ffffff");
+    expect(topColorOf(undefined, "light", "#ffffff")).toBe("#ffffff");
   });
 });

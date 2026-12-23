@@ -514,6 +514,106 @@ test("desde cero: alcanza con el nombre, la página se ve sin adornos y al borra
   }
 });
 
+test("fondos por zonas: se ven antes de guardar y en público, a todo el ancho, en claro y oscuro", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const pageId = "5a7a0000-0000-4000-8000-0000000000eb";
+  const handle = "e2e-estilo-fondos";
+  const ZONES = {
+    header: { dark: "#10203a", light: "#dfe9ff" },
+    footer: { dark: "#2a1020", light: "#ffe3ee" },
+  } as const;
+  const rgb = (hex: string) =>
+    `rgb(${[1, 3, 5].map((start) => String(parseInt(hex.slice(start, start + 2), 16))).join(", ")})`;
+  await deletePage(pageId);
+  try {
+    await createPageAs(ACCOUNT, pageId, handle);
+    await insertCustomStylesAs(ACCOUNT, 1);
+    await useOnlyCustomStyleAs(ACCOUNT, pageId);
+    await workOn(context, baseURL ?? "", pageId);
+    await page.goto("/admin/estilos");
+    await page.getByRole("link", { name: "Editar De prueba" }).click();
+
+    const backgrounds = page.getByRole("group", { name: "Fondos" });
+    await expect(backgrounds.getByRole("checkbox", { name: /^Encabezado/ })).toBeHidden();
+    await backgrounds.getByRole("radio", { name: "Por zonas" }).check();
+    for (const [zone, name] of [
+      ["header", "Encabezado"],
+      ["footer", "Pie"],
+    ] as const) {
+      await backgrounds.getByRole("checkbox", { name: new RegExp(`^${name}`) }).check();
+      for (const [mode, label] of [
+        ["light", "claro"],
+        ["dark", "oscuro"],
+      ] as const) {
+        await backgrounds
+          .getByRole("textbox", { name: new RegExp(`^${name}, en modo ${label}$`, "i") })
+          .fill(ZONES[zone][mode]);
+      }
+    }
+    const preview = page.frameLocator("iframe[data-preview-frame]");
+    await expect(preview.locator('.zone-fill[data-zone="header"]')).toHaveCSS(
+      "background-color",
+      rgb(ZONES.header.dark),
+    );
+    await expect(preview.locator('.zone-fill[data-zone="footer"]')).toHaveCSS(
+      "background-color",
+      rgb(ZONES.footer.dark),
+    );
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+    await expect(backgrounds.getByRole("radio", { name: "Por zonas" })).toBeChecked();
+    await page.setViewportSize({ width: 360, height: 740 });
+    expect(await violations(page)).toEqual([]);
+
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await page.goto(`/${handle}`);
+        const fills = await page.locator(".zone-fill").evaluateAll((elements) =>
+          elements.map((element) => {
+            const { left, right, top, bottom } = element.getBoundingClientRect();
+            return { color: getComputedStyle(element).backgroundColor, left, right, top, bottom };
+          }),
+        );
+        const [header, body, footer] = fills;
+        if (!header || !body || !footer) throw new Error("faltan zonas");
+        expect(header.color).toBe(rgb(ZONES.header[colorScheme]));
+        expect(footer.color).toBe(rgb(ZONES.footer[colorScheme]));
+        expect(new Set(fills.map(({ color }) => color)).size).toBe(3);
+        // A todo el ancho y pegadas: de borde a borde, sin huecos.
+        for (const fill of fills) expect([fill.left, fill.right]).toEqual([0, width]);
+        expect(body.top).toBeCloseTo(header.bottom, 0);
+        expect(footer.top).toBeCloseTo(body.bottom, 0);
+        // La identidad cae sobre el encabezado, y el pie sobre el suyo.
+        const identity = await page.locator(".identity").boundingBox();
+        const footerText = await page.locator(".footer").boundingBox();
+        expect((identity?.y ?? 0) + (identity?.height ?? 0)).toBeLessThanOrEqual(header.bottom + 1);
+        expect(footerText?.y).toBeGreaterThanOrEqual(footer.top - 1);
+        expect(identity?.width).toBeLessThanOrEqual(480);
+        await expect(
+          page.locator(`meta[name="theme-color"][media*="${colorScheme}"]`),
+        ).toHaveAttribute("content", ZONES.header[colorScheme]);
+        // El trenzado del hilo toma el fondo del cuerpo, no el del estilo.
+        const threadTwist = await page.locator(".page-body").evaluate((element) => {
+          document.body.style.setProperty("--zone-body", "#123456");
+          const twist = getComputedStyle(element).getPropertyValue("--color-thread-twist");
+          document.body.style.removeProperty("--zone-body");
+          return twist.trim();
+        });
+        expect(threadTwist).toBe("#123456");
+        expect(await violations(page)).toEqual([]);
+      }
+    }
+  } finally {
+    await deletePage(pageId);
+  }
+});
+
 test("sin JavaScript también se elige y se guarda; un estilo borrado en el medio se avisa", async ({
   browser,
   baseURL,

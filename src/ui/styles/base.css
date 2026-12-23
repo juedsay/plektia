@@ -104,6 +104,11 @@ button {
   content: "⚠ ";
 }
 
+/* Sin aviso, tampoco el ícono: un campo descrito por él se leería "⚠". */
+.field-error:empty::before {
+  content: none;
+}
+
 .field-hint,
 .form-help {
   color: var(--color-fg-muted);
