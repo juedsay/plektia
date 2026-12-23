@@ -41,6 +41,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "signup",
   "sitemap.xml",
   "static",
+  "style-backgrounds",
   "support",
   "terms",
   "thumbs",

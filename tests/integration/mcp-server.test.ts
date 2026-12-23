@@ -14,6 +14,7 @@ import { SupabaseMcpTokenVerifier } from "@/infrastructure/mcp/token-verifier";
 import type { Database } from "@/infrastructure/supabase/database.types";
 import { McpRpcLinkWriter } from "@/infrastructure/supabase/mcp-rpc-writers";
 
+import { RecordingPageCache } from "../unit/application/fakes/recording-page-cache";
 import { connect, sessionFor } from "./oauth-connection";
 
 // El servidor MCP contra Supabase local (tarea 31): un token real de un
@@ -27,7 +28,7 @@ async function mcpClientFor(accessToken: string): Promise<Client> {
   if (!caller) throw new Error("token rechazado");
   const workspace = createMcpWorkspace(config, caller, {
     origin: "https://plektia.test",
-    cache: { purgeProfile: () => Promise.resolve(), purgeSite: () => Promise.resolve() },
+    cache: new RecordingPageCache(),
     checkLive: () => Promise.resolve(err("unavailable")),
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();

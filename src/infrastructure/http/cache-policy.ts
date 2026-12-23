@@ -1,4 +1,5 @@
 import { OFFICIAL_HANDLE, parseHandle } from "@/domain/handle";
+import { parseStyleImagePath } from "@/domain/style-image";
 import { usesSession } from "@/infrastructure/http/route-access";
 
 // Qué se cachea en la caché del Worker y con qué etiquetas (SPEC-public-page,
@@ -18,6 +19,11 @@ export function profileTag(handle: string): string {
   return `profile:${handle.toLowerCase()}`;
 }
 
+/** Etiqueta de una imagen de fondo (sus dos tamaños): se purga al borrarla. */
+export function styleImageTag(imageId: string): string {
+  return `style-image:${imageId}`;
+}
+
 /** Páginas propias de Plektia, sin datos de la base. */
 const SITE_PAGES = new Set(["/", "/legal/privacy", "/sitemap.xml", "/robots.txt"]);
 const SITE_TAG = "site";
@@ -29,6 +35,9 @@ const AVATARS_TAG = "avatars";
 /** `/link-previews/{owner}/{uuid}.webp|jpg`: imágenes de las vistas previas (SPEC-link-form). */
 const PREVIEW_IMAGE_PATH = /^\/link-previews\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webp|jpg)$/;
 const PREVIEW_IMAGES_TAG = "link-previews";
+/** `/style-backgrounds/{owner}/{id}-{tamaño}.webp|jpg`: fondos de los estilos propios. */
+const STYLE_IMAGES_PREFIX = "/style-backgrounds/";
+const STYLE_IMAGES_TAG = "style-backgrounds";
 /** `/thumbs/{videoId}.jpg`: miniaturas de YouTube, servidas desde el propio sitio. */
 const THUMB_PATH = /^\/thumbs\/[A-Za-z0-9_-]{11}\.jpg$/;
 const THUMBS_TAG = "thumbs";
@@ -61,6 +70,16 @@ export function cachePolicy(request: {
   // Igual que un avatar: una imagen nueva es otro archivo.
   if (PREVIEW_IMAGE_PATH.test(pathname) && status === 200) {
     return { cacheControl: "public, max-age=31536000, immutable", tags: [PREVIEW_IMAGES_TAG] };
+  }
+
+  const styleImage = pathname.startsWith(STYLE_IMAGES_PREFIX)
+    ? parseStyleImagePath(pathname.slice(STYLE_IMAGES_PREFIX.length))
+    : null;
+  if (styleImage && status === 200) {
+    return {
+      cacheControl: "public, max-age=31536000, immutable",
+      tags: [STYLE_IMAGES_TAG, styleImageTag(styleImage.id)],
+    };
   }
 
   // Una miniatura casi nunca cambia, pero puede (el dueño del video la edita): un día.

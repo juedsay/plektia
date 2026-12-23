@@ -1,5 +1,5 @@
 import type { PageCache } from "@/application/ports/page-cache";
-import { profileTag } from "@/infrastructure/http/cache-policy";
+import { profileTag, styleImageTag } from "@/infrastructure/http/cache-policy";
 
 type Purge = (options: { tags: string[] }) => Promise<{
   success: boolean;
@@ -16,6 +16,10 @@ export class WorkerPageCache implements PageCache {
 
   purgeProfile(handle: string): Promise<void> {
     return this.purgeTags([profileTag(handle)]);
+  }
+
+  purgeStyleImage(imageId: string): Promise<void> {
+    return this.purgeTags([styleImageTag(imageId)]);
   }
 
   purgeSite(): Promise<void> {

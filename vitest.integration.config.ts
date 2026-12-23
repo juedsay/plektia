@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     include: ["tests/integration/**/*.test.ts"],
+    // Comparten las cuentas del seed: a la vez, un archivo borraría lo que usa otro.
+    fileParallelism: false,
     globalSetup: ["tests/integration/global-setup.ts"],
     environment: "node",
     testTimeout: 20_000,

@@ -9,6 +9,8 @@ import { listStyles } from "@/application/styles/list-styles";
 import { CUSTOM_STYLE_LIMIT, startingStyle } from "@/domain/custom-style";
 
 import { InMemoryCustomStyleRepository } from "./fakes/in-memory-custom-style-repository";
+import { InMemoryAvatarStorage } from "./fakes/in-memory-avatar-storage";
+import { InMemoryStyleImageRepository } from "./fakes/in-memory-style-image-repository";
 import { RecordingPageCache } from "./fakes/recording-page-cache";
 
 const REQUEST_ID = "7d3e2f1a-0b9c-4d8e-a7f6-5e4d3c2b1a09";
@@ -177,22 +179,32 @@ describe("renameStyle", () => {
   });
 });
 
+// Las imágenes de fondo las prueba style-images.test.ts.
+const images = new InMemoryStyleImageRepository();
+const files = new InMemoryAvatarStorage();
+
 describe("deleteStyle", () => {
   const input = { id: SOURCE_ID, version: 2 };
 
   it("borra, purga las páginas que lo usaban, y borrar de nuevo no da error", async () => {
     const cache = new RecordingPageCache();
     addSource("Original", ["una", "otra"]);
-    expect(await deleteStyle({ styles: repo, cache })(input)).toMatchObject({ ok: true });
+    expect(await deleteStyle({ styles: repo, images, files, cache })(input)).toMatchObject({
+      ok: true,
+    });
     expect(repo.styles).toHaveLength(0);
     expect(cache.purged).toEqual(["profile:una", "profile:otra"]);
-    expect(await deleteStyle({ styles: repo, cache })(input)).toMatchObject({ ok: true });
+    expect(await deleteStyle({ styles: repo, images, files, cache })(input)).toMatchObject({
+      ok: true,
+    });
   });
 
   it("si cambió desde que se leyó, no borra ni purga", async () => {
     const cache = new RecordingPageCache();
     addSource("Original", ["una"]);
-    expect(await deleteStyle({ styles: repo, cache })({ ...input, version: 1 })).toEqual({
+    expect(
+      await deleteStyle({ styles: repo, images, files, cache })({ ...input, version: 1 }),
+    ).toEqual({
       ok: false,
       error: "conflict",
     });
@@ -211,7 +223,7 @@ describe("updateStyle", () => {
     const cache = new RecordingPageCache();
     return {
       cache,
-      update: updateStyle({ styles: repo, cache }),
+      update: updateStyle({ styles: repo, images, files, cache }),
       input: { id, version, colors, nameFont, linkShape, radius: 20 },
     };
   }

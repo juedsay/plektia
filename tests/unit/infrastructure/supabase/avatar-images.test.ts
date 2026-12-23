@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AVATAR_MAX_BYTES } from "@/domain/avatar";
-import { avatarImages } from "@/infrastructure/supabase/avatar-images";
+import { avatarImages, styleImages } from "@/infrastructure/supabase/avatar-images";
 
 import { jpeg, SVG_WITH_SCRIPT, webp } from "../../../support/webp";
 
@@ -65,5 +65,27 @@ describe("avatarImages", () => {
     const { requested, fetcher } = storageAnswering(200, webp());
     expect(await avatarImages(SUPABASE, fetcher)(path)).toBeNull();
     expect(requested).toEqual([]);
+  });
+});
+
+describe("styleImages", () => {
+  const large = webp({ width: 1600, height: 900 });
+
+  it("cada tamaño se valida con su límite, y sale con su tipo", async () => {
+    const { requested, fetcher } = storageAnswering(200, large);
+    const image = await styleImages(SUPABASE, fetcher)(`${OWNER}/${FILE}-1600.webp`);
+    expect(requested).toEqual([
+      `${SUPABASE}/storage/v1/object/public/style-backgrounds/${OWNER}/${FILE}-1600.webp`,
+    ]);
+    expect(image?.contentType).toBe("image/webp");
+    // La misma imagen guardada como la chica no sale.
+    expect(await styleImages(SUPABASE, fetcher)(`${OWNER}/${FILE}-800.webp`)).toBeNull();
+  });
+
+  it("un SVG en el bucket no se sirve, y una ruta de otra forma no llega a Storage", async () => {
+    const { requested, fetcher } = storageAnswering(200, SVG_WITH_SCRIPT);
+    expect(await styleImages(SUPABASE, fetcher)(`${OWNER}/${FILE}-800.webp`)).toBeNull();
+    expect(await styleImages(SUPABASE, fetcher)(`${OWNER}/${FILE}.webp`)).toBeNull();
+    expect(requested).toHaveLength(1);
   });
 });

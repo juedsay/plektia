@@ -6,6 +6,12 @@ import {
   previewImageContentType,
 } from "@/domain/link-preview-image";
 import type { Result } from "@/domain/result";
+import {
+  inspectStyleImage,
+  parseStyleImagePath,
+  STYLE_IMAGE_MAX_BYTES,
+  type StyleImageSize,
+} from "@/domain/style-image";
 
 type Fetch = (input: string) => Promise<Response>;
 
@@ -17,8 +23,8 @@ export interface AvatarImage {
 interface BucketRules {
   readonly bucket: string;
   readonly contentTypeOf: (path: string) => string | null;
-  readonly maxBytes: number;
-  readonly inspect: (bytes: Uint8Array) => Result<InspectedAvatar, AvatarError>;
+  readonly maxBytesOf: (path: string) => number;
+  readonly inspect: (bytes: Uint8Array, path: string) => Result<InspectedAvatar, AvatarError>;
 }
 
 /**
@@ -37,10 +43,10 @@ function bucketImages(rules: BucketRules, supabaseUrl: string, fetcher: Fetch) {
     if (!response.ok) return null;
     // Se corta antes de leer algo más grande de lo que puede ser.
     const declared = Number(response.headers.get("content-length") ?? "0");
-    if (declared > rules.maxBytes) return null;
+    if (declared > rules.maxBytesOf(path)) return null;
 
     const bytes = new Uint8Array(await response.arrayBuffer());
-    const inspected = rules.inspect(bytes);
+    const inspected = rules.inspect(bytes, path);
     // Tiene que ser lo que dice su extensión: un `.jpg` con un WebP adentro no sale.
     if (!inspected.ok || contentType !== typeFor(inspected.value.format)) return null;
     return { bytes, contentType };
@@ -53,7 +59,7 @@ export function avatarImages(supabaseUrl: string, fetcher: Fetch = (input) => fe
     {
       bucket: "avatars",
       contentTypeOf: avatarContentType,
-      maxBytes: AVATAR_MAX_BYTES,
+      maxBytesOf: () => AVATAR_MAX_BYTES,
       inspect: inspectAvatar,
     },
     supabaseUrl,
@@ -67,8 +73,25 @@ export function linkPreviewImages(supabaseUrl: string, fetcher: Fetch = (input) 
     {
       bucket: "link-previews",
       contentTypeOf: previewImageContentType,
-      maxBytes: PREVIEW_IMAGE_MAX_BYTES,
+      maxBytesOf: () => PREVIEW_IMAGE_MAX_BYTES,
       inspect: inspectPreviewImage,
+    },
+    supabaseUrl,
+    fetcher,
+  );
+}
+
+/** Los fondos de los estilos propios, para `/style-backgrounds/...` (SPEC-style-backgrounds). */
+export function styleImages(supabaseUrl: string, fetcher: Fetch = (input) => fetch(input)) {
+  // Cada tamaño tiene su límite. Una ruta que no es de un fondo ya la cortó
+  // `contentTypeOf`: el más chico es solo para que el tipo quede cubierto.
+  const sizeOf = (path: string): StyleImageSize => parseStyleImagePath(path)?.size ?? 800;
+  return bucketImages(
+    {
+      bucket: "style-backgrounds",
+      contentTypeOf: (path) => parseStyleImagePath(path)?.contentType ?? null,
+      maxBytesOf: (path) => STYLE_IMAGE_MAX_BYTES[sizeOf(path)],
+      inspect: (bytes, path) => inspectStyleImage(bytes, sizeOf(path)),
     },
     supabaseUrl,
     fetcher,

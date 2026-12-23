@@ -467,11 +467,16 @@ export const server = {
     update: defineAction({
       accept: "form",
       handler: async (form, context) => {
-        const { styles } = await repositoriesOf(context);
+        const { styles, styleImages, styleImageFiles } = await repositoriesOf(context);
         const values = formFields(form);
         const { id, version } = withVersion(values);
         return toFormResult(
-          await updateStyle({ styles, cache: pageCache() })({
+          await updateStyle({
+            styles,
+            images: styleImages,
+            files: styleImageFiles,
+            cache: pageCache(),
+          })({
             id,
             version,
             ...settingsFromFields(values),
@@ -484,10 +489,15 @@ export const server = {
     delete: defineAction({
       accept: "form",
       handler: async (form, context) => {
-        const { styles } = await repositoriesOf(context);
+        const { styles, styleImages, styleImageFiles } = await repositoriesOf(context);
         const values = formFields(form);
         return toFormResult(
-          await deleteStyle({ styles, cache: pageCache() })(withVersion(values)),
+          await deleteStyle({
+            styles,
+            images: styleImages,
+            files: styleImageFiles,
+            cache: pageCache(),
+          })(withVersion(values)),
           values,
         );
       },

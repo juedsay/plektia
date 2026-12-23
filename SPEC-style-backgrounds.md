@@ -72,6 +72,10 @@ type Backgrounds =
   escriben. Tope de **30 imágenes por cuenta**, garantizado por un trigger con lock.
 - Un trigger exige que cada imagen de un estilo sea de su mismo dueño.
 - Duplicar un estilo comparte sus imágenes. Una imagen se borra cuando ningún estilo la usa.
+  Una que se subió y nunca se guardó en un estilo se borra a las 24 horas, cuando la cuenta sube otra.
+- **Tabla `custom_style_images`:** qué estilo usa cada imagen. La mantiene un trigger, y su clave
+  foránea impide borrar una en uso. Para borrar una imagen primero se la descarta: desde ahí ningún
+  estilo la puede empezar a usar.
 
 ## Subida y servido
 
@@ -83,7 +87,7 @@ Mismo camino que el avatar:
 - **En el servidor:** corta por tamaño antes de leer, valida los bytes con `inspectStillImage`
   (formato real, dimensiones, sin metadatos ni datos escondidos) y elige el nombre del archivo.
 - **En Storage:** bucket propio con el mismo límite y los mismos tipos, y cada cuenta solo en su
-  carpeta.
+  carpeta y con archivos de imágenes registradas: el tope de 30 también limita lo que se sube.
 - **Al servir:** desde `/style-backgrounds/…` en el propio sitio, con el tipo fijo, `nosniff` y una
   nueva validación. La ruta se reserva para que nadie la use de handle. La CSP no cambia.
 - **Idempotencia:** la subida lleva un id generado en el cliente (un doble clic no crea dos), y

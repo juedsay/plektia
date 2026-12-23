@@ -69,6 +69,47 @@ export type Database = {
           },
         ];
       };
+      custom_style_images: {
+        Row: {
+          image_id: string;
+          owner_id: string;
+          style_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          image_id: string;
+          owner_id: string;
+          style_id: string;
+        };
+        Update: {
+          image_id?: string;
+          owner_id?: string;
+          style_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "custom_style_images_image_id_fkey";
+            columns: ["image_id"];
+            isOneToOne: false;
+            referencedRelation: "style_images";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "custom_style_images_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "custom_style_images_style_id_fkey";
+            columns: ["style_id"];
+            isOneToOne: false;
+            referencedRelation: "custom_styles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       custom_styles: {
         Row: {
           base: Database["public"]["Enums"]["style_base"];
@@ -608,6 +649,39 @@ export type Database = {
             columns: ["page_id"];
             isOneToOne: false;
             referencedRelation: "pages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      style_images: {
+        Row: {
+          created_at: string;
+          discarded: boolean;
+          format: string;
+          id: string;
+          owner_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          discarded?: boolean;
+          format: string;
+          id?: string;
+          owner_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          discarded?: boolean;
+          format?: string;
+          id?: string;
+          owner_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "style_images_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];

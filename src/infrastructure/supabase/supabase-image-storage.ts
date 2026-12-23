@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ImageStorage } from "@/application/ports/image-storage";
+import type { ImageStorage, UploadError } from "@/application/ports/image-storage";
 import { err, ok, type Result } from "@/domain/result";
 import type { Database } from "@/infrastructure/supabase/database.types";
 
@@ -16,7 +16,7 @@ export class SupabaseImageStorage implements ImageStorage {
     private readonly contentTypeOf: (path: string) => string | null,
   ) {}
 
-  async upload(path: string, bytes: Uint8Array): Promise<Result<void, "rejected">> {
+  async upload(path: string, bytes: Uint8Array): Promise<Result<void, UploadError>> {
     const contentType = this.contentTypeOf(path);
     if (!contentType) return err("rejected");
     const { error } = await this.client.storage.from(this.bucket).upload(path, bytes, {
@@ -25,8 +25,9 @@ export class SupabaseImageStorage implements ImageStorage {
       upsert: false,
     });
     if (error) {
-      // Sin esto, un rechazo de Storage (la política, el token, el tamaño) no deja rastro.
       const status = "statusCode" in error ? String(error.statusCode) : "?";
+      if (status === "409") return err("already_exists");
+      // Sin esto, un rechazo de Storage (la política, el token, el tamaño) no deja rastro.
       console.warn(`storage: ${this.bucket} rechazó la subida (${status})`, error.message);
       return err("rejected");
     }

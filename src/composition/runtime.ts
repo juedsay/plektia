@@ -35,7 +35,11 @@ import {
   THUMBNAIL_HOST,
   youtubeThumbnails,
 } from "@/infrastructure/providers/youtube/youtube-thumbnails";
-import { avatarImages, linkPreviewImages } from "@/infrastructure/supabase/avatar-images";
+import {
+  avatarImages,
+  linkPreviewImages,
+  styleImages,
+} from "@/infrastructure/supabase/avatar-images";
 import { SupabaseStatsRecorder } from "@/infrastructure/supabase/supabase-stats-recorder";
 import { createIngestClient } from "@/infrastructure/supabase/ingest-client";
 
@@ -97,6 +101,9 @@ export const avatarImage = (path: string) => avatarImages(env.SUPABASE_URL)(path
 
 /** Las imágenes de las vistas previas, para servirlas desde `/link-previews/...`. */
 export const linkPreviewImage = (path: string) => linkPreviewImages(env.SUPABASE_URL)(path);
+
+/** Las imágenes de fondo de los estilos, para servirlas desde `/style-backgrounds/...`. */
+export const styleImage = (path: string) => styleImages(env.SUPABASE_URL)(path);
 
 /** Purga de la caché de páginas. En local `cache` no existe: purgar no hace nada. */
 export const pageCache = (): PageCache =>
