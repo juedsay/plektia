@@ -2796,6 +2796,73 @@
   align-items: start;
 }
 
+/* La imagen de una zona, después de sus colores. */
+.style-image,
+.style-image-help {
+  display: none;
+}
+
+.style-backgrounds:not(:has([value="style"]:checked)) .style-image-help {
+  display: block;
+}
+
+.style-image-help [role="status"]:empty {
+  display: none;
+}
+
+[data-background-area="page"] .style-image,
+.style-area:has([data-own-color]:checked) .style-image,
+.style-image-options:not([hidden]) {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.style-image-slot {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.style-image-title {
+  margin: 0;
+  font-weight: 500;
+}
+
+.style-image-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.style-image-row [hidden] {
+  display: none;
+}
+
+.style-image-thumb {
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.style-image-pick {
+  cursor: pointer;
+}
+
+/* Mientras sube (o sin JavaScript), el botón no responde. */
+[data-uploading] .style-image-pick,
+.style-image-pick:has(~ input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* El input de archivo queda oculto; el foco se ve en su etiqueta (el botón). */
+.style-image-row:has(input[type="file"]:focus-visible) .style-image-pick {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 /* Las tres opciones, en una línea también en un celular angosto. */
 @media (max-width: 26rem) {
   .style-backgrounds .segmented-option {

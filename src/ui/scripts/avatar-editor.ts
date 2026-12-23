@@ -19,6 +19,7 @@ import {
   sourceErrorMessage,
   zoomCrop,
 } from "@/ui/view/avatar-source";
+import { encodeCanvas } from "@/ui/view/encode-canvas";
 
 const ZOOM_STEP = 0.1;
 /** Cuánto mueven las flechas: una fracción del recorte (con Mayús, más). */
@@ -53,30 +54,12 @@ function elementsOf(root: HTMLElement): Elements | null {
   return { file, cropArea, canvas, zoom, save, cancel, error, status, pageId };
 }
 
-/** Un <canvas> a un archivo del tipo pedido (o `null` si el navegador no puede). */
-function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    canvas.toBlob(resolve, type, quality);
-  });
-}
-
-/**
- * WebP si el navegador sabe generarlo; si no (Safari devuelve PNG), JPEG. Se baja
- * la calidad hasta que entre en el límite del servidor.
- */
+/** El avatar listo para subir, o `null` si no entra en el límite del servidor. */
 async function encodeAvatar(canvas: HTMLCanvasElement): Promise<File | null> {
-  let type: "image/webp" | "image/jpeg" = "image/webp";
-  for (const quality of ENCODE_QUALITIES) {
-    let blob = await toBlob(canvas, type, quality);
-    if (type === "image/webp" && blob?.type !== "image/webp") {
-      type = "image/jpeg";
-      blob = await toBlob(canvas, type, quality);
-    }
-    if (blob?.type === type && blob.size <= AVATAR_MAX_BYTES) {
-      return new File([blob], type === "image/webp" ? "avatar.webp" : "avatar.jpg", { type });
-    }
-  }
-  return null;
+  const encoded = await encodeCanvas(canvas, AVATAR_MAX_BYTES, ENCODE_QUALITIES);
+  if (!encoded) return null;
+  const { blob, type } = encoded;
+  return new File([blob], type === "image/webp" ? "avatar.webp" : "avatar.jpg", { type });
 }
 
 export function connectAvatarEditor(root: HTMLElement) {

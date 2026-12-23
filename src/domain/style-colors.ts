@@ -284,6 +284,18 @@ export function contrastOver(colors: StyleColors, under: string): number {
   );
 }
 
+/** El peor contraste de una zona en los dos modos, con cualquier imagen detrás del velo. */
+export function zoneContrast(
+  colors: Readonly<Record<StyleMode, StyleColors>>,
+  zone: BackgroundZone,
+): number {
+  return Math.min(
+    ...STYLE_MODES.flatMap((mode) =>
+      zoneBackdrops(zone, mode, colors[mode].bg).map((under) => contrastOver(colors[mode], under)),
+    ),
+  );
+}
+
 /**
  * El velo con el que arranca una imagen: el menor con el que el texto, el acento y
  * el en vivo se leen sobre cualquier foto, en los dos modos. Si ni el color solo
@@ -293,13 +305,10 @@ export function minimumVeil(
   colors: Readonly<Record<StyleMode, StyleColors>>,
   zoneColor: BackgroundZone["color"],
 ): number {
-  const readable = (veil: number) =>
-    STYLE_MODES.every((mode) => {
-      const image = { id: "", darkId: null, fit: "cover", veil } as const;
-      return zoneBackdrops({ color: zoneColor, image }, mode, colors[mode].bg).every(
-        (under) => contrastOver(colors[mode], under) >= AAA_RATIO,
-      );
-    });
+  const readable = (veil: number) => {
+    const image = { id: "", darkId: null, fit: "cover", veil } as const;
+    return zoneContrast(colors, { color: zoneColor, image }) >= AAA_RATIO;
+  };
   for (let veil = 0; veil < MAX_VEIL; veil++) if (readable(veil)) return veil;
   return MAX_VEIL;
 }

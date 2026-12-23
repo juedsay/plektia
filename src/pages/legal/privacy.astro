@@ -7,7 +7,7 @@ import "@/ui/styles/site.css";
 // Política de privacidad (SPEC-public-page, "Privacidad"). Cuenta solo lo que
 // hoy es verdad: cada función nueva que toque datos personales (medición de
 // clics, miniaturas de YouTube, aviso por mail) la actualiza en el mismo PR.
-const UPDATED = "10 de diciembre de 2026";
+const UPDATED = "23 de diciembre de 2026";
 const canonical = new URL("/legal/privacy", Astro.url);
 // Índice de la política: en escritorio queda fijo al costado del texto.
 const SECTIONS = [
@@ -138,6 +138,10 @@ const SECTIONS = [
           ni de ubicación). Al cambiarla o sacarla, se borra.
         </li>
         <li>
+          Si subís una imagen de fondo para un estilo, guardamos la imagen re-codificada (sin datos
+          de la cámara ni de ubicación). Cuando ningún estilo tuyo la usa, se borra.
+        </li>
+        <li>
           Si pedís la vista previa de un artículo, nuestro servidor visita esa dirección una vez
           (sin tus cookies ni tus datos) para leer su título, su descripción y su imagen. Si la
           usás, guardamos la imagen re-codificada; al sacarla o borrar el link, se borra.
@@ -178,8 +182,8 @@ const SECTIONS = [
           Unidos.
         </li>
         <li>
-          Supabase guarda también las imágenes (avatares y vistas previas). Las servimos desde
-          nuestro propio dominio, así que quien visita tu página no se conecta con Supabase.
+          Supabase guarda también las imágenes (avatares, vistas previas y fondos). Las servimos
+          desde nuestro propio dominio, así que quien visita tu página no se conecta con Supabase.
         </li>
         <li>Cloudflare aloja el sitio y lo entrega desde su red global.</li>
         <li>GitHub y Google intervienen solo si elegís entrar con ellos.</li>

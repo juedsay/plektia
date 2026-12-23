@@ -33,6 +33,8 @@ import { createStyle } from "@/application/styles/create-style";
 import { deleteStyle } from "@/application/styles/delete-style";
 import { duplicateStyle } from "@/application/styles/duplicate-style";
 import { renameStyle } from "@/application/styles/rename-style";
+import { styleImageUrl } from "@/domain/style-image";
+import { uploadStyleImage } from "@/application/styles/upload-style-image";
 import { updateStyle } from "@/application/styles/update-style";
 import { customStyleIdOf, settingsFromFields } from "@/ui/view/style-draft";
 import { formFields, toFormResult } from "@/actions/form-result";
@@ -108,6 +110,13 @@ async function linksOfPage(context: ActionAPIContext, input: unknown) {
       if (page) await pageCache().purgeProfile(page.handle);
     },
   };
+}
+
+/** Un archivo del formulario: su peso, y sus bytes solo si hace falta leerlos. */
+function uploadedFile(file: FormDataEntryValue | null) {
+  return file instanceof File && file.size > 0
+    ? { size: file.size, bytes: async () => new Uint8Array(await file.arrayBuffer()) }
+    : null;
 }
 
 export const server = {
@@ -485,6 +494,32 @@ export const server = {
         );
       },
     }),
+    /**
+     * `{ id, small, large }`: una imagen de fondo, en los dos tamaños que el panel
+     * re-codificó en el navegador. Se vuelven a validar con sus bytes. El estilo la
+     * usa recién al guardarlo. Devuelve su dirección, para mostrarla en el editor.
+     */
+    uploadImage: defineAction({
+      accept: "form",
+      handler: async (form, context) => {
+        const { styleImages, styleImageFiles } = await repositoriesOf(context);
+        const small = uploadedFile(form.get("small"));
+        const large = uploadedFile(form.get("large"));
+        const uploaded = await uploadStyleImage({
+          images: styleImages,
+          files: styleImageFiles,
+          cache: pageCache(),
+        })(formFields(form), small && large ? { 800: small, 1600: large } : null);
+        return toFormResult(
+          uploaded.ok
+            ? ok({
+                id: uploaded.value.id,
+                url: styleImageUrl(uploaded.value.id, uploaded.value, 800),
+              })
+            : uploaded,
+        );
+      },
+    }),
     /** `{ id, version }`: las páginas que lo usan vuelven a su variante. */
     delete: defineAction({
       accept: "form",
@@ -531,15 +566,10 @@ export const server = {
       accept: "form",
       handler: async (form, context) => {
         const { ownerId, pages, avatars } = await repositoriesOf(context);
-        const file = form.get("avatar");
-        const image =
-          file instanceof File && file.size > 0
-            ? { size: file.size, bytes: async () => new Uint8Array(await file.arrayBuffer()) }
-            : null;
         return toFormResult(
           await setPageAvatar({ pages, avatars, cache: pageCache(), ownerId })(
             formFields(form),
-            image,
+            uploadedFile(form.get("avatar")),
           ),
         );
       },

@@ -1,0 +1,130 @@
+---
+// La imagen de una zona de los fondos (SPEC-style-backgrounds): elegirla, otra
+// opcional para el modo oscuro, cubrir o repetir, y el velo. El formulario lleva
+// solo los ids; subirla necesita JavaScript (src/ui/scripts/style-images.ts).
+import { type BackgroundArea, IMAGE_FITS, MAX_VEIL } from "@/domain/style-backgrounds";
+import { IMAGE_SLOTS, imageField } from "@/ui/view/style-draft";
+
+interface Props {
+  area: BackgroundArea;
+  /** Cómo se llama la zona, para quien usa lector de pantalla. */
+  areaName: string;
+  /** Los campos del formulario (`backgroundFields`). */
+  values: Readonly<Record<string, string>>;
+  errors: Readonly<Record<string, string>>;
+  /** La dirección de cada imagen de la cuenta, por su id. */
+  urls: Readonly<Record<string, string>>;
+  warning: string;
+}
+const { area, areaName, values, errors, urls, warning } = Astro.props;
+const SLOTS = {
+  id: { title: "Imagen", label: `Imagen de fondo: ${areaName}` },
+  darkId: { title: "Otra para el modo oscuro", label: `Para el modo oscuro: ${areaName}` },
+} as const;
+const FIT_NAMES = { cover: "Cubrir", tile: "Repetir" } as const;
+const fitName = imageField(area, "fit");
+const veilName = imageField(area, "veil");
+const [main, dark] = IMAGE_SLOTS.map((slot) => {
+  const name = imageField(area, slot);
+  const id = values[name] ?? "";
+  return { slot, name, id, url: urls[id], error: errors[name], inputId: `imagen-${area}-${slot}` };
+});
+---
+
+<div class="style-image">
+  {[main, dark].map((image) => {
+    if (!image) return null;
+    const { slot, name, id, url, error, inputId } = image;
+    const isMain = slot === "id";
+    const content = (
+      <div class="style-image-slot" data-image-slot={name}>
+        <p class="style-image-title" aria-hidden="true">
+          {SLOTS[slot].title}
+        </p>
+        <div class="style-image-row">
+          {/* De texto y oculto (no `hidden`): así "Descartar" también lo devuelve. */}
+          <input type="text" name={name} value={id} readonly hidden />
+          <img
+            class="style-image-thumb"
+            src={url}
+            alt=""
+            width="64"
+            height="64"
+            data-image-thumb
+            hidden={!url}
+          />
+          <label class="button is-quiet style-image-pick" for={inputId}>
+            <span data-image-pick>{id ? "Cambiar" : "Elegir imagen"}</span>
+            <span class="visually-hidden">. {SLOTS[slot].label}</span>
+          </label>
+          <input
+            id={inputId}
+            class="visually-hidden"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-describedby={`${inputId}-error background-image-hint`}
+            data-image-file
+            disabled
+          />
+          <button type="button" class="button is-quiet" data-image-remove hidden>
+            Sacar
+            <span class="visually-hidden">. {SLOTS[slot].label}</span>
+          </button>
+        </div>
+        <p
+          class="field-error"
+          id={`${inputId}-error`}
+          role="alert"
+          data-image-error
+          hidden={!error}
+          set:text={error ?? ""}
+        />
+      </div>
+    );
+    if (isMain) return content;
+    return (
+      <div class="style-image-options" data-image-options={area} hidden={!main?.id}>
+        {content}
+        <div class="segmented" role="group" aria-label={`Cómo va la imagen: ${areaName}`}>
+          {IMAGE_FITS.map((fit) => (
+            <label class="segmented-option">
+              <input type="radio" name={fitName} value={fit} checked={values[fitName] === fit} />
+              <span>{FIT_NAMES[fit]}</span>
+            </label>
+          ))}
+        </div>
+        <div class="field">
+          <label for={`velo-${area}`}>
+            Velo<span class="visually-hidden">: {areaName}</span>
+          </label>
+          <div class="style-radius-control">
+            <input
+              id={`velo-${area}`}
+              type="range"
+              name={veilName}
+              min="0"
+              max={MAX_VEIL}
+              step="1"
+              value={values[veilName]}
+              aria-describedby={`velo-${area}-hint velo-${area}-aviso`}
+            />
+            <output for={`velo-${area}`} data-veil-value>
+              {values[veilName]} %
+            </output>
+          </div>
+          <p class="field-hint" id={`velo-${area}-hint`}>
+            Cuánto tapa el color a la imagen. Arranca alto para que los textos se lean; bajalo para
+            que la imagen se note más.
+          </p>
+          <p
+            class="field-error"
+            id={`velo-${area}-aviso`}
+            data-veil-warning
+            hidden={!warning}
+            set:text={warning}
+          />
+        </div>
+      </div>
+    );
+  })}
+</div>

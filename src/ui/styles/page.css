@@ -45,7 +45,24 @@ body[data-zones] {
 
 .zone-fill {
   grid-column: 1 / -1;
-  background: var(--color-bg);
+  /* De arriba abajo: el velo (el color, casi opaco), la imagen y el color. */
+  --veil-color: color-mix(in srgb, var(--color-bg) var(--zone-veil, 100%), transparent);
+  background:
+    linear-gradient(var(--veil-color), var(--veil-color)),
+    var(--zone-image, none) center / var(--zone-fit, cover),
+    var(--color-bg);
+}
+
+/* En toda la página, la imagen cubre la ventana y queda quieta al desplazarse. */
+.zone-fill[data-zone="page"] {
+  --zone-image: var(--image-page);
+  --zone-veil: var(--veil-page);
+  --zone-fit: var(--fit-page);
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
 }
 
 [data-zones] :is(.topbar, .identity, [data-zone="header"]) {
@@ -63,14 +80,23 @@ body[data-zones] {
 }
 
 .zone-fill[data-zone="header"] {
+  --zone-image: var(--image-header);
+  --zone-veil: var(--veil-header);
+  --zone-fit: var(--fit-header);
   grid-row: 1 / 3;
 }
 
 .zone-fill[data-zone="body"] {
+  --zone-image: var(--image-body);
+  --zone-veil: var(--veil-body);
+  --zone-fit: var(--fit-body);
   grid-row: 3;
 }
 
 .zone-fill[data-zone="footer"] {
+  --zone-image: var(--image-footer);
+  --zone-veil: var(--veil-footer);
+  --zone-fit: var(--fit-footer);
   grid-row: 4;
 }
 

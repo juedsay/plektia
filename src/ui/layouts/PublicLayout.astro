@@ -19,6 +19,7 @@ import {
   type CustomStyleLook,
   type StyleMode,
 } from "@/domain/custom-style";
+import type { StyleImageFiles } from "@/domain/style-image";
 import { styleHash, THEME_INLINE_STYLES, uncachedStyleHash } from "@/ui/styles/themes/inline";
 
 interface Props {
@@ -50,6 +51,8 @@ interface Props {
   publicUrl?: URL | undefined;
   /** Los colores y el redondeo de un estilo propio (SPEC-custom-styles); pisan los de la variante. */
   customStyle?: CustomStyleLook | null | undefined;
+  /** Los archivos de sus imágenes de fondo (SPEC-style-backgrounds). */
+  customStyleImages?: StyleImageFiles;
 }
 const {
   title,
@@ -67,15 +70,21 @@ const {
   preview = false,
   publicUrl,
   customStyle = null,
+  customStyleImages = {},
 } = Astro.props;
 const themeStyle = THEME_INLINE_STYLES[theme];
 if (themeStyle) Astro.csp?.insertStyleHash(styleHash(themeStyle));
 // El estilo propio va en línea después de la hoja de su base, con su hash en la
 // CSP. Lo arma `customStyleCss` con valores validados: ningún texto del dueño.
-const customCss = customStyle ? customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle) : null;
+const customCss = customStyle
+  ? customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle, customStyleImages)
+  : null;
 if (customCss) Astro.csp?.insertStyleHash(uncachedStyleHash(customCss));
 // Con fondos por zonas, cada una ocupa todo el ancho de la ventana (page.css).
-const hasZones = customStyle?.backgrounds?.scope === "zones";
+const backgrounds = customStyle?.backgrounds;
+const hasZones = backgrounds?.scope === "zones";
+// En toda la página, el color es el del <body>: solo la imagen necesita su elemento.
+const hasPageImage = backgrounds?.scope === "page" && backgrounds.page.image !== null;
 // La barra del navegador acompaña a lo de arriba de la página: el fondo del estilo
 // propio (o el de su encabezado), o el de tokens.css.
 const topColor = (mode: StyleMode) =>
@@ -122,7 +131,10 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
     {themeStyle && <style is:inline set:html={THEME_INLINE_STYLES[theme]} />}
     {/* Se arma de nuevo acá (es determinista): el hash de arriba es del mismo texto. */}
     {customStyle && (
-      <style is:inline set:html={customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle)} />
+      <style
+        is:inline
+        set:html={customStyleCss(PAGE_CUSTOM_STYLE_ID, customStyle, customStyleImages)}
+      />
     )}
     {/* Lado A / B escribe sus títulos a mano: la fuente se declara solo ahí. */}
     {theme === "cassette" && <Font cssVariable="--font-hand" />}
@@ -137,6 +149,7 @@ const shareUrl = (canonical ?? publicUrl ?? new URL(Astro.url.pathname, Astro.ur
     data-custom-style={customCss ? PAGE_CUSTOM_STYLE_ID : undefined}
     data-zones={hasZones ? "" : undefined}
   >
+    {hasPageImage && <div class="zone-fill" data-zone="page" />}
     <div class:list={["page", { "is-wide": width === "wide" }]}>
       {hasZones && BACKGROUND_ZONES.map((zone) => <div class="zone-fill" data-zone={zone} />)}
       <Topbar share={share} siteNav={width === "wide"} />

@@ -3,9 +3,12 @@
 // guardar. Lo usan el servidor y el navegador; validar es del dominio.
 import {
   areaOf,
+  MAX_VEIL,
   type BackgroundArea,
+  type BackgroundImage,
   type Backgrounds,
   type BackgroundZone,
+  type ImageFit,
 } from "@/domain/style-backgrounds";
 import {
   readHex,
@@ -49,6 +52,15 @@ export function backgroundField(area: BackgroundArea, mode: StyleMode): string {
   return `backgrounds.${area}.color.${mode}`;
 }
 
+/** Las dos imágenes de una zona: la de siempre y la opcional para el modo oscuro. */
+export const IMAGE_SLOTS = ["id", "darkId"] as const;
+export type ImageSlot = (typeof IMAGE_SLOTS)[number];
+
+/** El mismo nombre que usa la validación para su error. */
+export function imageField(area: BackgroundArea, part: ImageSlot | "fit" | "veil"): string {
+  return `backgrounds.${area}.image.${part}`;
+}
+
 /** La casilla de una zona: sin marcar, usa el fondo del estilo. */
 export function ownColorField(area: BackgroundArea): string {
   return `backgrounds.${area}.own`;
@@ -63,8 +75,14 @@ export function backgroundFields(settings: {
     [SCOPE_FIELD]: settings.backgrounds?.scope ?? "style",
   };
   for (const area of BACKGROUND_AREAS) {
-    const color = areaOf(settings.backgrounds, area)?.color;
-    if (color) fields[ownColorField(area)] = "on";
+    const zone = areaOf(settings.backgrounds, area);
+    const color = zone?.color;
+    const image = zone?.image;
+    if (color || image) fields[ownColorField(area)] = "on";
+    fields[imageField(area, "id")] = image?.id ?? "";
+    fields[imageField(area, "darkId")] = image?.darkId ?? "";
+    fields[imageField(area, "fit")] = image?.fit ?? "cover";
+    fields[imageField(area, "veil")] = String(image?.veil ?? MAX_VEIL);
     for (const mode of STYLE_MODES) {
       fields[backgroundField(area, mode)] = color?.[mode] ?? settings.colors[mode].bg;
     }
@@ -89,11 +107,24 @@ export function backgroundsFromFields(
     const text = fields[backgroundField(area, mode)] ?? "";
     return readHex(text) ?? text;
   };
+  const imageOf = (area: BackgroundArea): BackgroundImage | null => {
+    const id = fields[imageField(area, "id")] ?? "";
+    const darkId = fields[imageField(area, "darkId")] ?? "";
+    if (id === "") return null;
+    const veil = fields[imageField(area, "veil")]?.trim();
+    return {
+      id,
+      darkId: darkId === "" ? null : darkId,
+      // Sin validar: el dominio rechaza cualquier otro valor.
+      fit: (fields[imageField(area, "fit")] ?? "cover") as ImageFit,
+      veil: veil ? Number(veil) : MAX_VEIL,
+    };
+  };
   const zoneOf = (area: BackgroundArea): BackgroundZone => ({
     color: isAreaInUse(area, fields)
       ? { dark: written(area, "dark"), light: written(area, "light") }
       : null,
-    image: null,
+    image: isAreaInUse(area, fields) ? imageOf(area) : null,
   });
   switch (fields[SCOPE_FIELD]) {
     case "style":

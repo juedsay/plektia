@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { STYLE_IMAGE_MAX_BYTES } from "@/domain/style-image";
 import {
   AVATAR_UPLOAD_LIMIT,
   checkBodySize,
   DEFAULT_BODY_LIMIT,
   PREVIEW_IMAGE_UPLOAD_LIMIT,
+  STYLE_IMAGE_UPLOAD_LIMIT,
 } from "@/infrastructure/http/request-limits";
 
 const post = (pathname: string, contentLength: string | null, search = "") =>
@@ -53,6 +55,20 @@ describe("checkBodySize", () => {
     expect(post(path, String(PREVIEW_IMAGE_UPLOAD_LIMIT + 1))).toEqual({ ok: false, status: 413 });
     // Las demás Actions de links siguen con el límite común.
     expect(post("/_actions/links.update", String(DEFAULT_BODY_LIMIT + 1))).toEqual({
+      ok: false,
+      status: 413,
+    });
+  });
+
+  it("una imagen de fondo tiene su propio límite, en el que entran sus dos tamaños", () => {
+    const path = "/_actions/styles.uploadImage";
+    expect(STYLE_IMAGE_UPLOAD_LIMIT).toBeGreaterThan(
+      STYLE_IMAGE_MAX_BYTES[800] + STYLE_IMAGE_MAX_BYTES[1600],
+    );
+    expect(post(path, String(STYLE_IMAGE_UPLOAD_LIMIT))).toEqual({ ok: true });
+    expect(post(path, String(STYLE_IMAGE_UPLOAD_LIMIT + 1))).toEqual({ ok: false, status: 413 });
+    // Guardar el estilo sigue con el límite común.
+    expect(post("/_actions/styles.update", String(DEFAULT_BODY_LIMIT + 1))).toEqual({
       ok: false,
       status: 413,
     });

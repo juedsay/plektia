@@ -93,6 +93,25 @@ export function styleImagePath(
   return `${ownerId}/${image.id}-${String(size)}.${EXTENSIONS[image.format]}`;
 }
 
+/** Dónde está el archivo de una imagen: con esto y su id se arma la ruta. */
+export interface StyleImageFile {
+  readonly ownerId: string;
+  readonly format: StyleImageFormat;
+}
+
+/** Los archivos de unas imágenes, por su id. */
+export type StyleImageFiles = Readonly<Record<string, StyleImageFile>>;
+
+/**
+ * La dirección de una imagen en el propio sitio. Vuelve a mirar el formato: si algo
+ * no es lo esperado, lanza en vez de armar una dirección (termina en el CSS).
+ */
+export function styleImageUrl(id: string, file: StyleImageFile, size: StyleImageSize): string {
+  const path = styleImagePath(file.ownerId, { id, format: file.format }, size);
+  if (!parseStyleImagePath(path)) throw new Error("imagen de fondo: ruta inválida");
+  return `/style-backgrounds/${path}`;
+}
+
 /** Lo que dice una ruta del bucket (`null` si no es la de una imagen de fondo). */
 export function parseStyleImagePath(
   path: string,

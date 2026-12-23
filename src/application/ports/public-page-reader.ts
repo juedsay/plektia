@@ -1,3 +1,4 @@
+import type { StyleImageFiles } from "@/domain/style-image";
 import type { Theme } from "@/domain/theme";
 import type { CustomStyleLook } from "@/domain/custom-style";
 import type { Handle } from "@/domain/handle";
@@ -69,6 +70,8 @@ export interface PublicPage {
   readonly nameFont: NameFont;
   /** El estilo propio que usa la página (SPEC-custom-styles), sin su nombre ni su autor. */
   readonly customStyle: CustomStyleLook | null;
+  /** Los archivos de las imágenes de fondo de ese estilo (vacío si no usa ninguna). */
+  readonly customStyleImages: StyleImageFiles;
   readonly sections: readonly PublicSection[];
   readonly unsectionedLinks: readonly PublicLink[];
 }

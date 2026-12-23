@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
+import { realPng } from "../support/png";
 import {
   createPageAs,
   deletePage,
@@ -609,6 +610,84 @@ test("fondos por zonas: se ven antes de guardar y en público, a todo el ancho, 
         expect(await violations(page)).toEqual([]);
       }
     }
+  } finally {
+    await deletePage(pageId);
+  }
+});
+
+test("fondo con imagen: se sube, se ve antes de guardar y en público, y al sacarla se borra", async ({
+  page,
+  context,
+  baseURL,
+  request,
+}) => {
+  test.slow();
+  const pageId = "5a7a0000-0000-4000-8000-0000000000ec";
+  const handle = "e2e-estilo-imagen";
+  await deletePage(pageId);
+  try {
+    await createPageAs(ACCOUNT, pageId, handle);
+    await insertCustomStylesAs(ACCOUNT, 1);
+    await useOnlyCustomStyleAs(ACCOUNT, pageId);
+    await workOn(context, baseURL ?? "", pageId);
+    await page.goto("/admin/estilos");
+    await page.getByRole("link", { name: "Editar De prueba" }).click();
+
+    const backgrounds = page.getByRole("group", { name: "Fondos" });
+    await backgrounds.getByRole("radio", { name: "Página", exact: true }).check();
+    const main = backgrounds.getByLabel(/Imagen de fondo: Toda la página/).first();
+    const png = (name: string, buffer: Buffer) => ({ name, mimeType: "image/png", buffer });
+
+    // Un SVG renombrado se rechaza junto al campo, sin subir nada.
+    await main.setInputFiles(png("foto.png", Buffer.from("<svg onload='alert(1)'/>")));
+    await expect(backgrounds.getByRole("alert").first()).toContainText("No pudimos leer la foto");
+
+    await main.setInputFiles(png("foto.png", realPng(2000, 1200)));
+    await expect(backgrounds.getByText(/^Imagen lista/)).toBeVisible();
+    const veil = backgrounds.getByRole("slider", { name: /^Velo/ });
+    const initialVeil = Number(await veil.inputValue());
+    expect(initialVeil).toBeGreaterThan(50);
+    const preview = page.frameLocator("iframe[data-preview-frame]");
+    await expect(preview.locator('.zone-fill[data-zone="page"]')).toHaveCSS(
+      "background-image",
+      /style-backgrounds\/.+-(800|1600)\.webp/,
+    );
+    expect(await violations(page)).toEqual([]);
+
+    // Con poco velo avisa, y deja guardar.
+    await veil.fill("30");
+    await expect(backgrounds.getByText(/puede costar leer los textos/)).toBeVisible();
+    await veil.fill(String(initialVeil));
+    await expect(backgrounds.getByText(/puede costar leer los textos/)).toBeHidden();
+    await page.setViewportSize({ width: 360, height: 740 });
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: /^Guardar/ }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+
+    const shownImage = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/${handle}`);
+      const css = await page
+        .locator('.zone-fill[data-zone="page"]')
+        .evaluate((element) => getComputedStyle(element).backgroundImage);
+      return /url\("([^"]+)"\)/.exec(css)?.[1] ?? "";
+    };
+    const small = await shownImage(360);
+    expect(small).toContain("-800.webp");
+    expect(await violations(page)).toEqual([]);
+    expect(await shownImage(1280)).toContain("-1600.webp");
+    const served = await request.get(small);
+    expect(served.status()).toBe(200);
+    expect(served.headers()["content-type"]).toBe("image/webp");
+    expect(served.headers()["x-content-type-options"]).toBe("nosniff");
+
+    // Al sacarla y guardar, el archivo se borra.
+    await page.goto("/admin/estilos");
+    await page.getByRole("link", { name: "Editar De prueba" }).click();
+    await backgrounds.getByRole("button", { name: /^Sacar.*Imagen de fondo/ }).click();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/\?guardado$/);
+    expect((await request.get(small)).status()).toBe(404);
   } finally {
     await deletePage(pageId);
   }

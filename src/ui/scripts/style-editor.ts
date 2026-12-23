@@ -6,22 +6,32 @@
 //   más cercano que cumple;
 // - la vista previa muestra el modo (oscuro o claro) que se está editando;
 // - cada fondo propio tiene su paleta y su aviso, y al cambiarlo la vista previa
-//   pasa a su modo.
+//   pasa a su modo;
+// - las imágenes de fondo se suben al elegirlas (style-images.ts).
 import {
   contrastReport,
+  minimumVeil,
   readHex,
   STYLE_COLOR_NAMES,
   STYLE_MODES,
   type StyleColorName,
   type StyleMode,
 } from "@/domain/style-colors";
+import { areaOf, type BackgroundArea } from "@/domain/style-backgrounds";
 import { connectDraftPreview } from "@/ui/scripts/draft-preview";
-import { backgroundWarning, contrastSummary, issueText } from "@/ui/view/contrast-text";
+import { connectStyleImages, type SavedImage } from "@/ui/scripts/style-images";
+import {
+  backgroundWarning,
+  contrastSummary,
+  imageWarning,
+  issueText,
+} from "@/ui/view/contrast-text";
 import {
   BACKGROUND_AREAS,
   backgroundField,
   backgroundsFromFields,
   colorField,
+  imageField,
   isAreaInUse,
   settingsFromFields,
   stylePreviewUrl,
@@ -52,6 +62,7 @@ function controlOf(form: HTMLFormElement, mode: StyleMode, color: StyleColorName
 
 interface BackgroundControl {
   readonly name: string;
+  readonly area: BackgroundArea;
   readonly mode: StyleMode;
   readonly text: HTMLInputElement;
   readonly picker: HTMLInputElement;
@@ -71,7 +82,7 @@ function backgroundControls(form: HTMLFormElement): readonly BackgroundControl[]
       const warning = root?.querySelector<HTMLElement>("[data-background-warning]");
       if (!text || !picker || !warning) throw new Error(`editor de estilos: falta ${name}`);
       const inUse = (fields: Readonly<Record<string, string>>) => isAreaInUse(area, fields);
-      return { name, mode, text, picker, warning, valid: picker.defaultValue, inUse };
+      return { name, area, mode, text, picker, warning, valid: picker.defaultValue, inUse };
     }),
   );
 }
@@ -84,7 +95,28 @@ function fieldsOf(form: HTMLFormElement): Record<string, string> {
   );
 }
 
+interface VeilControl {
+  readonly area: BackgroundArea;
+  readonly range: HTMLInputElement;
+  readonly value: HTMLElement;
+  readonly warning: HTMLElement;
+}
+
+function veilControls(form: HTMLFormElement): readonly VeilControl[] {
+  return BACKGROUND_AREAS.map((area) => {
+    const range = form.querySelector<HTMLInputElement>(`[name="${imageField(area, "veil")}"]`);
+    const root = range?.closest("[data-image-options]");
+    const value = root?.querySelector<HTMLElement>("[data-veil-value]");
+    const warning = root?.querySelector<HTMLElement>("[data-veil-warning]");
+    if (!range || !value || !warning)
+      throw new Error(`editor de estilos: falta el velo de ${area}`);
+    return { area, range, value, warning };
+  });
+}
+
 interface Options {
+  /** Guarda una imagen de fondo elegida (la parte que habla con el servidor). */
+  readonly saveImage: (file: File) => Promise<SavedImage>;
   /** Carga la URL en el marco (en los tests, se registra). */
   readonly load?: (frame: HTMLIFrameElement, url: string) => void;
 }
@@ -92,7 +124,7 @@ interface Options {
 export function connectStyleEditor(
   form: HTMLFormElement,
   frame: HTMLIFrameElement | null,
-  options: Options = {},
+  options: Options,
 ): void {
   const controlsOf = (mode: StyleMode) => ({
     bg: controlOf(form, mode, "bg"),
@@ -104,6 +136,7 @@ export function connectStyleEditor(
   const controls = { dark: controlsOf("dark"), light: controlsOf("light") };
   const all = STYLE_MODES.flatMap((mode) => STYLE_COLOR_NAMES.map((name) => controls[mode][name]));
   const backgrounds = backgroundControls(form);
+  const veils = veilControls(form);
 
   const summary = form.querySelector<HTMLElement>("[data-contrast-summary]");
   const radius = form.querySelector<HTMLInputElement>('[name="radius"]');
@@ -117,13 +150,8 @@ export function connectStyleEditor(
   const editedMode = (): StyleMode =>
     tabs.get("light")?.getAttribute("aria-selected") === "true" ? "light" : "dark";
 
-  const update = () => {
-    for (const control of [...all, ...backgrounds]) {
-      const color = readHex(control.text.value);
-      if (color === null) continue;
-      control.valid = color;
-      control.picker.value = color;
-    }
+  /** Los últimos colores bien escritos. */
+  const currentColors = () => {
     const colorsOf = (mode: StyleMode) => ({
       bg: controls[mode].bg.valid,
       surface: controls[mode].surface.valid,
@@ -131,19 +159,35 @@ export function connectStyleEditor(
       accent: controls[mode].accent.valid,
       live: controls[mode].live.valid,
     });
-    const colors = { dark: colorsOf("dark"), light: colorsOf("light") };
+    return { dark: colorsOf("dark"), light: colorsOf("light") };
+  };
+  /** Los fondos del formulario, con los últimos colores bien escritos. */
+  const currentBackgrounds = () => {
+    const validColors = Object.fromEntries(backgrounds.map(({ name, valid }) => [name, valid]));
+    return backgroundsFromFields({ ...fieldsOf(form), ...validColors }) ?? undefined;
+  };
+
+  const update = () => {
+    for (const control of [...all, ...backgrounds]) {
+      const color = readHex(control.text.value);
+      if (color === null) continue;
+      control.valid = color;
+      control.picker.value = color;
+    }
+    const colors = currentColors();
+    const shownBackgrounds = currentBackgrounds();
     for (const { mode, valid, warning } of backgrounds) {
       const text = backgroundWarning(colors[mode], valid);
       warning.hidden = text === "";
       warning.textContent = text;
     }
-    const validBackgrounds = Object.fromEntries(
-      backgrounds.map(({ name, valid }) => [name, valid]),
-    );
-    const report = contrastReport(
-      colors,
-      backgroundsFromFields({ ...fieldsOf(form), ...validBackgrounds }) ?? undefined,
-    );
+    for (const { area, range, value, warning } of veils) {
+      value.textContent = `${range.value} %`;
+      const text = imageWarning(colors, areaOf(shownBackgrounds, area));
+      warning.hidden = text === "";
+      if (warning.textContent !== text) warning.textContent = text;
+    }
+    const report = contrastReport(colors, shownBackgrounds);
     for (const mode of STYLE_MODES) {
       const issues = report.issues.filter((issue) => issue.mode === mode);
       for (const name of STYLE_COLOR_NAMES) {
@@ -187,10 +231,21 @@ export function connectStyleEditor(
       if (editedMode() !== control.mode) tabs.get(control.mode)?.click();
     });
   }
+  const showImages = connectStyleImages(form, {
+    saveImage: options.saveImage,
+    initialVeil: (area) =>
+      minimumVeil(currentColors(), areaOf(currentBackgrounds(), area)?.color ?? null),
+    onDarkImage: () => {
+      if (editedMode() !== "dark") tabs.get("dark")?.click();
+    },
+  });
   form.addEventListener("input", update);
   // `reset` corre antes de que el formulario vuelva a sus valores.
   form.addEventListener("reset", () => {
-    setTimeout(update, 0);
+    setTimeout(() => {
+      showImages();
+      update();
+    }, 0);
   });
   update();
 
@@ -201,7 +256,7 @@ export function connectStyleEditor(
   if (!frame) return;
   const base = form.dataset["base"] ?? "";
   const refresh = connectDraftPreview(form, frame, {
-    ...options,
+    ...(options.load ? { load: options.load } : {}),
     urlOf: () => {
       const fields = fieldsOf(form);
       const shown = [...all, ...backgrounds.filter((control) => control.inUse(fields))];

@@ -77,6 +77,7 @@ describe("SupabasePublicPageReader", () => {
       linkShape: "pills",
       nameFont: "nunito",
       customStyle: null,
+      customStyleImages: {},
       sections: [{ ...row.sections[0], links: [{ ...link, featured: null, live: null }] }],
       unsectionedLinks: [],
     });
@@ -88,6 +89,28 @@ describe("SupabasePublicPageReader", () => {
       error: null,
     }).getByHandle(handle);
     expect(page?.customStyle).toEqual({ base: "punto", ...styleTokens });
+    expect(page?.customStyleImages).toEqual({});
+  });
+
+  it("trae los archivos de sus imágenes de fondo; uno con otro formato no pasa", async () => {
+    const id = "1a9e0000-0000-4000-8000-000000000001";
+    const ownerId = "22222222-2222-4222-8222-222222222222";
+    const reading = (format: string) =>
+      readerAnswering({
+        data: {
+          ...row,
+          custom_style: {
+            base: "punto",
+            tokens: styleTokens,
+            images: { [id]: { ownerId, format } },
+          },
+        },
+        error: null,
+      }).getByHandle(handle);
+    expect((await reading("webp"))?.customStyleImages).toEqual({
+      [id]: { ownerId, format: "webp" },
+    });
+    await expect(reading("svg")).rejects.toThrow();
   });
 
   it("un estilo propio fuera de formato no llega al CSS: falla la lectura", async () => {
