@@ -18,6 +18,58 @@ async function visit(browser: Browser, baseURL: string, colorScheme: "light" | "
   return { visitor, response, close: () => context.close() };
 }
 
+// /fondos-demo del seed: una imagen en el encabezado, con otra para oscuro; otra en
+// el cuerpo, y un color en el pie (SPEC-style-backgrounds, criterio 2).
+test.describe("fondos con imagen en la página pública", () => {
+  const HILLS = "1a9e0000-0000-4000-8000-0000000000d1";
+  const FIELD = "1a9e0000-0000-4000-8000-0000000000d2";
+
+  for (const { colorScheme, header, footer } of [
+    { colorScheme: "dark", header: HILLS, footer: "rgb(29, 24, 56)" },
+    { colorScheme: "light", header: FIELD, footer: "rgb(230, 236, 223)" },
+  ] as const) {
+    for (const { width, size } of [
+      { width: 360, size: 800 },
+      { width: 1280, size: 1600 },
+    ]) {
+      test(`cada zona con el suyo, en ${colorScheme} a ${String(width)} px`, async ({
+        browser,
+        baseURL,
+      }) => {
+        const context = await browser.newContext({
+          ...(baseURL ? { baseURL } : {}),
+          colorScheme,
+          viewport: { width, height: 800 },
+        });
+        const visitor = await context.newPage();
+        const served: string[] = [];
+        visitor.on("response", (response) => {
+          if (response.url().includes("/style-backgrounds/") && response.ok()) {
+            served.push(response.url().split("/").at(-1) ?? "");
+          }
+        });
+        await visitor.goto("/fondos-demo", { waitUntil: "networkidle" });
+        const zone = (name: string) => visitor.locator(`.zone-fill[data-zone="${name}"]`);
+        await expect(zone("header")).toHaveCSS(
+          "background-image",
+          new RegExp(`${header}-${String(size)}\\.webp`),
+        );
+        await expect(zone("body")).toHaveCSS(
+          "background-image",
+          new RegExp(`${HILLS}-${String(size)}\\.webp`),
+        );
+        await expect(zone("footer")).toHaveCSS("background-color", footer);
+        // Solo se bajan las de este modo y este ancho.
+        const expected = [...new Set([header, HILLS])].map((id) => `${id}-${String(size)}.webp`);
+        expect([...new Set(served)].sort()).toEqual(expected.sort());
+        const results = await new AxeBuilder({ page: visitor }).withTags(TAGS).analyze();
+        expect(results.violations.map((violation) => violation.id)).toEqual([]);
+        await context.close();
+      });
+    }
+  }
+});
+
 test.describe("estilo propio en la página pública", () => {
   test("en oscuro: sus colores, con la base, su tipografía y su forma", async ({
     browser,

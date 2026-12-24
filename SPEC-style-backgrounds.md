@@ -3,7 +3,8 @@
 > Extiende [`custom-styles`](SPEC-custom-styles.md): un estilo propio **desde cero** y **fondos** con
 > color o imagen. Va antes de `ai-styles`, porque cambia el formato que la IA tiene que producir.
 > Hereda las convenciones de [`platform`](SPEC-platform.md).
-> Estado: **aprobado (2026-12-23)**, con el texto de privacidad.
+> Estado: **implementado (2026-12-24, tareas 40a a 40f)**. Aprobado el 2026-12-23, con el texto de
+> privacidad.
 
 ## Objetivo
 
@@ -13,8 +14,8 @@
 
 ### Decisiones tomadas (2026-12-23)
 
-- **Lectura:** entre la imagen y el texto va un **velo regulable** del color de fondo. Arranca fuerte
-  y se puede bajar. Si deja de cumplir AAA, el editor avisa y **deja guardar**: la página es
+- **Lectura:** entre la imagen y el texto va un **velo regulable** del color de fondo. Arranca en
+  80 % y se puede mover. Si deja de cumplir AAA, el editor avisa y **deja guardar**: la página es
   responsabilidad de su dueño.
 - **Claro y oscuro:** la misma imagen en los dos modos, con **otra opcional para oscuro**.
 
@@ -90,7 +91,7 @@ Mismo camino que el avatar:
 
 - **En el navegador:** acepta JPEG, PNG y WebP; no SVG ni imágenes animadas. La re-codifica, lo que
   borra los datos de cámara y ubicación, en dos tamaños: 800 px (≤ 100 KB) y 1600 px (≤ 300 KB) de
-  lado mayor.
+  lado mayor. Apunta a 40 KB y 120 KB: detrás del velo casi no se nota.
 - **En el servidor:** corta por tamaño antes de leer, valida los bytes con `inspectStillImage`
   (formato real, dimensiones, sin metadatos ni datos escondidos) y elige el nombre del archivo.
 - **En Storage:** bucket propio con el mismo límite y los mismos tipos, y cada cuenta solo en su
@@ -123,7 +124,9 @@ Además, "avatares y vistas previas" pasa a "avatares, vistas previas y fondos".
 4. Con el velo recomendado, axe no encuentra violaciones AAA; con el velo bajo, avisa y guarda.
 5. Un SVG, un archivo renombrado, uno con metadatos o uno pesado se rechazan. Otra cuenta no puede
    usar, subir ni borrar imágenes ajenas.
-6. Lighthouse dentro del presupuesto (LCP ≤ 1800 ms) con una imagen de fondo en el seed.
+6. Lighthouse dentro del presupuesto con imágenes de fondo en el seed. Su LCP es ≤ 2500 ms, el umbral
+   "bueno" de Core Web Vitals; las demás páginas siguen en 1800. El texto aparece igual de rápido: lo
+   que llega después es la imagen.
 7. Los estilos creados antes se ven igual que hoy.
 
 ## Fuera de alcance

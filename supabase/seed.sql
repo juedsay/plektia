@@ -11,7 +11,9 @@ insert into private.allowed_emails (email, handle, role) values
   -- otros cambian la página actual del miembro.
   ('avatar@plektia.test', 'avatar-demo', 'member'),
   -- Y la de los E2E de estilos propios, que crean páginas y cambian la elegida.
-  ('estilos@plektia.test', 'estilos-demo', 'member');
+  ('estilos@plektia.test', 'estilos-demo', 'member'),
+  -- Una página con imágenes de fondo: solo se lee (rendimiento y página pública).
+  ('fondos@plektia.test', 'fondos-demo', 'member');
 
 -- Usuarios locales: el trigger `on_auth_user_created` les crea el perfil. GoTrue
 -- espera texto vacío (no NULL) en las columnas de tokens: con NULL falla el login.
@@ -36,6 +38,9 @@ values
    '', '', '', '', '', '', '', '', now(), now()),
   ('00000000-0000-0000-0000-000000000000', '66666666-6666-4666-8666-666666666666', 'authenticated', 'authenticated',
    'estilos@plektia.test', now(), '{"provider":"google","providers":["google"]}', '{"full_name":"Estilos Demo"}',
+   '', '', '', '', '', '', '', '', now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '77777777-7777-4777-8777-777777777777', 'authenticated', 'authenticated',
+   'fondos@plektia.test', now(), '{"provider":"google","providers":["google"]}', '{"full_name":"Fondos Demo"}',
    '', '', '', '', '', '', '', '', now(), now());
 
 -- La primera página de cada cuenta del seed toma el id de su dueño, como las
@@ -46,7 +51,8 @@ where owner_id in (
   '22222222-2222-4222-8222-222222222222',
   'adadadad-0000-4000-8000-00000000ad01',
   '44444444-4444-4444-8444-444444444444',
-  '66666666-6666-4666-8666-666666666666'
+  '66666666-6666-4666-8666-666666666666',
+  '77777777-7777-4777-8777-777777777777'
 );
 
 -- Página oficial (/plektia), como la que carga la cuenta Admin en producción.
@@ -130,3 +136,32 @@ insert into public.custom_styles (id, owner_id, name, base, tokens) values
 -- del panel parten de él (que al elegir un estilo pase a su base es de la 39g).
 update public.pages set custom_style_id = 'c5000000-0000-4000-8000-0000000000d1'
 where handle = 'miembro-demo';
+
+-- Fondos con imagen (SPEC-style-backgrounds): dos imágenes con un peso realista,
+-- para que el presupuesto de rendimiento las mida. Los archivos están en
+-- `seed-files/` y los sube el CLI (config.toml). Las imágenes no son de nadie: las
+-- generó un script.
+insert into public.style_images (id, owner_id, format) values
+  ('1a9e0000-0000-4000-8000-0000000000d1', '77777777-7777-4777-8777-777777777777', 'webp'),
+  ('1a9e0000-0000-4000-8000-0000000000d2', '77777777-7777-4777-8777-777777777777', 'webp');
+
+insert into public.custom_styles (id, owner_id, name, base, tokens) values
+  ('c5000000-0000-4000-8000-0000000000d2', '77777777-7777-4777-8777-777777777777', 'Cerros', 'liso',
+   '{"colors": {"dark": {"bg": "#121315", "surface": "#1c1e22", "fg": "#ffffff", "accent": "#ffffff", "live": "#ffc9c2"},
+                "light": {"bg": "#f7f6f2", "surface": "#ffffff", "fg": "#000000", "accent": "#000000", "live": "#5c0610"}},
+     "nameFont": "bricolage", "linkShape": "rows", "radius": 12,
+     "backgrounds": {"scope": "zones",
+       "header": {"color": null, "image": {"id": "1a9e0000-0000-4000-8000-0000000000d2",
+         "darkId": "1a9e0000-0000-4000-8000-0000000000d1", "fit": "cover", "veil": 80}},
+       "body": {"color": null, "image": {"id": "1a9e0000-0000-4000-8000-0000000000d1",
+         "darkId": null, "fit": "cover", "veil": 90}},
+       "footer": {"color": {"dark": "#1d1838", "light": "#e6ecdf"}, "image": null}}}');
+
+update public.pages
+set bio = 'Página de prueba con imágenes de fondo.', custom_style_id = 'c5000000-0000-4000-8000-0000000000d2'
+where handle = 'fondos-demo';
+
+insert into public.links (owner_id, page_id, title, url, description)
+select '77777777-7777-4777-8777-777777777777', '77777777-7777-4777-8777-777777777777', 'Link de prueba número ' || n, 'https://plektia.app/fondos/' || n,
+       'Descripción corta del link ' || n
+from generate_series(1, 10) n;

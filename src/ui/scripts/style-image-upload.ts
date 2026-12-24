@@ -17,8 +17,14 @@ import {
 } from "@/ui/view/avatar-source";
 import { encodeCanvas } from "@/ui/view/encode-canvas";
 
-/** Detrás del velo se nota poco: se baja más la calidad antes de rechazarla. */
-const QUALITIES = [0.85, 0.75, 0.65, 0.5, 0.35, 0.2] as const;
+/**
+ * El peso buscado, bastante menor que el máximo: detrás del velo la compresión casi
+ * no se nota, y en el celular la imagen es lo último que aparece.
+ */
+const TARGET_BYTES: Readonly<Record<StyleImageSize, number>> = { 800: 40 * 1024, 1600: 120 * 1024 };
+const QUALITIES = [0.8, 0.7, 0.6, 0.5] as const;
+/** Para una con mucho detalle, que no llega a ese peso: alcanza con que entre en el máximo. */
+const DETAILED_QUALITIES = [0.5, 0.35, 0.2] as const;
 
 const UNPREPARED = "No pudimos preparar la imagen en este navegador. Probá con otra.";
 
@@ -34,7 +40,9 @@ async function encodeAt(image: ImageBitmap, size: StyleImageSize): Promise<File 
   if (!context) return null;
   context.imageSmoothingQuality = "high";
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const encoded = await encodeCanvas(canvas, STYLE_IMAGE_MAX_BYTES[size], QUALITIES);
+  const encoded =
+    (await encodeCanvas(canvas, TARGET_BYTES[size], QUALITIES)) ??
+    (await encodeCanvas(canvas, STYLE_IMAGE_MAX_BYTES[size], DETAILED_QUALITIES));
   return encoded && new File([encoded.blob], `fondo-${String(size)}`, { type: encoded.type });
 }
 
