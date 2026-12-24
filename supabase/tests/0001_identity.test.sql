@@ -79,6 +79,7 @@ select results_eq(
   $$ select pg.handle::text, pr.role::text, pg.display_name
      from public.pages pg join public.profiles pr on pr.id = pg.owner_id order by pg.handle $$,
   $$ values ('avatar-demo', 'member', 'Avatar Demo'), ('estilos-demo', 'member', 'Estilos Demo'),
+            ('fondos-demo', 'member', 'Fondos Demo'),
             ('juedsay', 'owner', 'Julián (dev)'),
             ('miembro-demo', 'member', 'Miembro Demo'),
             ('plektia', 'owner', 'Plektia') $$,
@@ -130,8 +131,8 @@ reset role;
 update public.profiles set disabled = true where id = '33333333-3333-4333-8333-333333333333';
 
 select pg_temp.as_anon();
--- Activos: owner, miembro, la cuenta Admin y las de los E2E del avatar y de estilos.
-select is((select count(*)::int from public.profiles), 5, 'perfiles: anon ve los activos y no los dados de baja');
+-- Activos: owner, miembro, la cuenta Admin y las tres de los E2E (avatar, estilos y fondos).
+select is((select count(*)::int from public.profiles), 6, 'perfiles: anon ve los activos y no los dados de baja');
 select throws_ok($$ update public.pages set bio = 'x' $$, '42501', null, 'páginas: anon no puede editar');
 reset role;
 

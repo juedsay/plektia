@@ -28,8 +28,16 @@ const BUDGETS = {
   minScore: 0.95,
 };
 
-// Perfiles, páginas del sitio y el perfil de 50 links del seed (peor caso de HTML).
-const PAGES = ["/", "/plektia", "/juedsay", "/miembro-demo", "/legal/privacy"];
+// Perfiles, páginas del sitio y, del seed, el perfil de 50 links (peor caso de HTML) y
+// el que tiene imágenes de fondo (el estilo propio más pesado).
+const PAGES = ["/", "/plektia", "/juedsay", "/miembro-demo", "/fondos-demo", "/legal/privacy"];
+/**
+ * Con imágenes de fondo, lo más grande que se pinta es la imagen: en 4G lento llega
+ * después del texto, que aparece igual de rápido que en las demás. El límite es el
+ * umbral "bueno" de Core Web Vitals (SPEC-style-backgrounds, criterio 6).
+ */
+const LCP_WITH_IMAGES_MS = 2500;
+const PAGES_WITH_IMAGES: readonly string[] = ["/fondos-demo"];
 const CATEGORIES = ["performance", "accessibility", "best-practices", "seo"] as const;
 const PORT = 9333;
 const RUNS = 3;
@@ -96,7 +104,8 @@ try {
     const lcp = metric("largest-contentful-paint");
     const cls = metric("cumulative-layout-shift");
     const tbt = metric("total-blocking-time");
-    if (lcp > BUDGETS.lcpMs) fail(`LCP ${String(Math.round(lcp))} ms > ${String(BUDGETS.lcpMs)}`);
+    const lcpLimit = PAGES_WITH_IMAGES.includes(path) ? LCP_WITH_IMAGES_MS : BUDGETS.lcpMs;
+    if (lcp > lcpLimit) fail(`LCP ${String(Math.round(lcp))} ms > ${String(lcpLimit)}`);
     if (cls > BUDGETS.cls) fail(`CLS ${cls.toFixed(4)} > ${String(BUDGETS.cls)}`);
     if (tbt > BUDGETS.tbtMs) fail(`TBT ${String(Math.round(tbt))} ms > ${String(BUDGETS.tbtMs)}`);
 

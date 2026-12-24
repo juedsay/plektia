@@ -667,7 +667,7 @@
 - [x] **Tarea 40e-2: Tope de 5 imágenes por cuenta** · S · Deps: 40e
   - 5 en las cuentas comunes y 30 en las `owner`; con la cuenta llena, la nueva reemplaza a la más vieja sin usar.
   - Deja lugar a un plan pago: el tope sale de una función de la base.
-- [ ] **Tarea 40f: Cierre** · S · Deps: 40e
+- [x] **Tarea 40f: Cierre** · S · Deps: 40e
   - Seed con imagen de fondo, E2E completo, README y estado de la spec.
   - **Aceptación:** los siete criterios, con la CI y Lighthouse en verde.
 
