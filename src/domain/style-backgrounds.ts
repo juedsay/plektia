@@ -18,6 +18,12 @@ export type ImageFit = (typeof IMAGE_FITS)[number];
 /** Cuánto tapa el velo, en %: 0 deja ver la imagen entera; 100, solo el color. */
 export const MAX_VEIL = 100;
 
+/**
+ * El velo con el que arranca una imagen: la deja ver. Para que los textos se lean
+ * sobre cualquiera suele hacer falta más (`minimumVeil`): el editor lo avisa.
+ */
+export const INITIAL_VEIL = 80;
+
 export interface BackgroundImage {
   readonly id: string;
   /** Otra imagen para el modo oscuro; sin ella, va la misma en los dos. */

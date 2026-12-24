@@ -1,7 +1,7 @@
 // Las imágenes de los fondos en el editor de un estilo: elegir, cambiar o sacar la
 // de cada zona, y la opcional para el modo oscuro. El formulario guarda solo ids;
 // la imagen se sube al elegirla y el estilo la usa al guardar.
-import type { BackgroundArea } from "@/domain/style-backgrounds";
+import { type BackgroundArea, INITIAL_VEIL } from "@/domain/style-backgrounds";
 import { BACKGROUND_AREAS, IMAGE_SLOTS, imageField, type ImageSlot } from "@/ui/view/style-draft";
 
 export type SavedImage =
@@ -11,8 +11,6 @@ export type SavedImage =
 export interface StyleImagesOptions {
   /** Valida, re-codifica y sube el archivo elegido. `keep`: las otras que usa el formulario. */
   readonly saveImage: (file: File, keep: readonly string[]) => Promise<SavedImage>;
-  /** El velo con el que arranca la imagen de una zona. */
-  readonly initialVeil: (area: BackgroundArea) => number;
   /** Se eligió una imagen para el modo oscuro. */
   readonly onDarkImage: () => void;
 }
@@ -46,7 +44,7 @@ function slotOf(form: HTMLFormElement, area: BackgroundArea, slot: ImageSlot): S
 /** Conecta las imágenes de todas las zonas. Devuelve cómo volver a mostrarlas (al descartar). */
 export function connectStyleImages(
   form: HTMLFormElement,
-  { saveImage, initialVeil, onDarkImage }: StyleImagesOptions,
+  { saveImage, onDarkImage }: StyleImagesOptions,
 ): () => void {
   const status = form.querySelector<HTMLElement>("[data-image-status]");
   /** La dirección de cada imagen conocida, por su id. */
@@ -101,7 +99,7 @@ export function connectStyleImages(
       .filter((slot) => slot !== target && slot.value.value !== "")
       .map((slot) => slot.value.value);
 
-  for (const { area, main, dark, veil } of areas) {
+  for (const { main, dark, veil } of areas) {
     for (const target of [main, dark]) {
       const choose = async () => {
         const file = target.file.files?.[0];
@@ -131,7 +129,7 @@ export function connectStyleImages(
           return;
         }
         urls.set(result.id, result.url);
-        if (target === main && main.value.value === "") veil.value = String(initialVeil(area));
+        if (target === main && main.value.value === "") veil.value = String(INITIAL_VEIL);
         target.value.value = result.id;
         say("Imagen lista. Se usa al guardar los cambios.");
         if (target === dark) onDarkImage();

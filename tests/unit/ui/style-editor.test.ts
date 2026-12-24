@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicPage } from "@/application/ports/public-page-reader";
 import { startingStyle } from "@/domain/custom-style";
-import type { Backgrounds } from "@/domain/style-backgrounds";
+import { type Backgrounds, INITIAL_VEIL } from "@/domain/style-backgrounds";
 import {
   contrastReport,
   minimumVeil,
@@ -485,7 +485,7 @@ describe("las imágenes de fondo en el editor", () => {
     };
   }
 
-  it("al elegirla se sube, arranca con el velo que alcanza y se ve en la vista previa", async () => {
+  it("al elegirla se sube, arranca con el velo inicial y se ve en la vista previa", async () => {
     const { main, veil, options, saveImage, choose, lastStyle, form } = setupPage();
     expect(options.hidden).toBe(true);
     saveImage.mockResolvedValue(saved(IMAGE_ID));
@@ -495,7 +495,7 @@ describe("las imágenes de fondo en el editor", () => {
     expect(main.value.value).toBe(IMAGE_ID);
     expect(main.thumb.getAttribute("src")).toContain(IMAGE_ID);
     expect(options.hidden).toBe(false);
-    expect(veil.value).toBe(String(minimumVeil(colors, null)));
+    expect(veil.value).toBe(String(INITIAL_VEIL));
     expect(form.hasAttribute("data-dirty")).toBe(true);
     expect(lastStyle()?.backgrounds).toMatchObject({ page: { image: { id: IMAGE_ID } } });
   });
@@ -562,16 +562,16 @@ describe("las imágenes de fondo en el editor", () => {
     expect(form.hasAttribute("data-dirty")).toBe(false);
   });
 
-  it("bajar el velo avisa, sin impedir guardar", async () => {
+  it("avisa hasta llegar al velo recomendado, sin impedir guardar", async () => {
     const { main, veil, saveImage, choose, find, submit } = setupPage();
     saveImage.mockResolvedValue(saved(IMAGE_ID));
     choose(main.file);
     await vi.advanceTimersByTimeAsync(0);
     const warning = find('[data-image-options="page"] [data-veil-warning]');
-    expect(warning.hidden).toBe(true);
-    veil.value = "20";
-    veil.dispatchEvent(new Event("input", { bubbles: true }));
     expect(warning.textContent).toContain("puede costar leer");
     expect(submit()).toBe(true);
+    veil.value = String(minimumVeil(colors, null));
+    veil.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(warning.hidden).toBe(true);
   });
 });

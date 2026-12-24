@@ -297,7 +297,7 @@ export function zoneContrast(
 }
 
 /**
- * El velo con el que arranca una imagen: el menor con el que el texto, el acento y
+ * El velo que recomienda el editor: el menor con el que el texto, el acento y
  * el en vivo se leen sobre cualquier foto, en los dos modos. Si ni el color solo
  * alcanza, 100. El texto apagado no se mira: sale de `fg`, y en el peor caso es `fg`.
  */
