@@ -9,7 +9,9 @@ insert into private.allowed_emails (email, handle, role) values
   ('admin@plektia.test', 'plektia', 'owner'),
   -- Cuenta propia de los E2E del avatar: los archivos corren en paralelo y
   -- otros cambian la página actual del miembro.
-  ('avatar@plektia.test', 'avatar-demo', 'member');
+  ('avatar@plektia.test', 'avatar-demo', 'member'),
+  -- Y la de los E2E de estilos propios, que crean páginas y cambian la elegida.
+  ('estilos@plektia.test', 'estilos-demo', 'member');
 
 -- Usuarios locales: el trigger `on_auth_user_created` les crea el perfil. GoTrue
 -- espera texto vacío (no NULL) en las columnas de tokens: con NULL falla el login.
@@ -31,6 +33,9 @@ values
    '', '', '', '', '', '', '', '', now(), now()),
   ('00000000-0000-0000-0000-000000000000', '44444444-4444-4444-8444-444444444444', 'authenticated', 'authenticated',
    'avatar@plektia.test', now(), '{"provider":"google","providers":["google"]}', '{"full_name":"Avatar Demo"}',
+   '', '', '', '', '', '', '', '', now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '66666666-6666-4666-8666-666666666666', 'authenticated', 'authenticated',
+   'estilos@plektia.test', now(), '{"provider":"google","providers":["google"]}', '{"full_name":"Estilos Demo"}',
    '', '', '', '', '', '', '', '', now(), now());
 
 -- La primera página de cada cuenta del seed toma el id de su dueño, como las
@@ -40,7 +45,8 @@ where owner_id in (
   '11111111-1111-4111-8111-111111111111',
   '22222222-2222-4222-8222-222222222222',
   'adadadad-0000-4000-8000-00000000ad01',
-  '44444444-4444-4444-8444-444444444444'
+  '44444444-4444-4444-8444-444444444444',
+  '66666666-6666-4666-8666-666666666666'
 );
 
 -- Página oficial (/plektia), como la que carga la cuenta Admin en producción.

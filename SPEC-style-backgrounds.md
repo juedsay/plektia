@@ -69,7 +69,11 @@ type Backgrounds =
 
 - Nunca una URL ni CSS: solo ids. La ruta la arma Plektia.
 - **Tabla `style_images`:** id, dueño y fecha, con RLS por dueño. Las apps de IA conectadas no
-  escriben. Tope de **30 imágenes por cuenta**, garantizado por un trigger con lock.
+  escriben. Tope de **5 imágenes por cuenta** (30 en las `owner`, que tienen todas las
+  funcionalidades), garantizado por un trigger con lock. Sale de `private.style_image_limit`: si más
+  adelante hay un plan pago, más imágenes puede ser una de sus opciones.
+- Con la cuenta llena, una subida nueva reemplaza a la más vieja que ningún estilo usa. Las que el
+  editor tiene elegidas sin guardar no se tocan.
 - Un trigger exige que cada imagen de un estilo sea de su mismo dueño.
 - Duplicar un estilo comparte sus imágenes. Una imagen se borra cuando ningún estilo la usa.
   Una que se subió y nunca se guardó en un estilo se borra a las 24 horas, cuando la cuenta sube otra.
@@ -87,7 +91,7 @@ Mismo camino que el avatar:
 - **En el servidor:** corta por tamaño antes de leer, valida los bytes con `inspectStillImage`
   (formato real, dimensiones, sin metadatos ni datos escondidos) y elige el nombre del archivo.
 - **En Storage:** bucket propio con el mismo límite y los mismos tipos, y cada cuenta solo en su
-  carpeta y con archivos de imágenes registradas: el tope de 30 también limita lo que se sube.
+  carpeta y con archivos de imágenes registradas: el tope también limita lo que se sube.
 - **Al servir:** desde `/style-backgrounds/…` en el propio sitio, con el tipo fijo, `nosniff` y una
   nueva validación. La ruta se reserva para que nadie la use de handle. La CSP no cambia.
 - **Idempotencia:** la subida lleva un id generado en el cliente (un doble clic no crea dos), y

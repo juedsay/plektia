@@ -14,7 +14,7 @@ import {
 } from "./support/session";
 
 // "Mis estilos" en el panel (SPEC-custom-styles): ver, crear, mantener y editar.
-const ACCOUNT = "avatar@plektia.test";
+const ACCOUNT = "estilos@plektia.test";
 
 test.describe.configure({ mode: "serial" });
 test.use({

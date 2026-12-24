@@ -9,8 +9,8 @@ export type SavedImage =
   | { readonly ok: false; readonly message: string };
 
 export interface StyleImagesOptions {
-  /** Valida, re-codifica y sube el archivo elegido. */
-  readonly saveImage: (file: File) => Promise<SavedImage>;
+  /** Valida, re-codifica y sube el archivo elegido. `keep`: las otras que usa el formulario. */
+  readonly saveImage: (file: File, keep: readonly string[]) => Promise<SavedImage>;
   /** El velo con el que arranca la imagen de una zona. */
   readonly initialVeil: (area: BackgroundArea) => number;
   /** Se eligió una imagen para el modo oscuro. */
@@ -94,6 +94,13 @@ export function connectStyleImages(
     else file.removeAttribute("aria-invalid");
   };
 
+  /** Las que usa el formulario, sin contar la que se está cambiando. */
+  const idsBesides = (target: Slot) =>
+    areas
+      .flatMap(({ main, dark }) => [main, dark])
+      .filter((slot) => slot !== target && slot.value.value !== "")
+      .map((slot) => slot.value.value);
+
   for (const { area, main, dark, veil } of areas) {
     for (const target of [main, dark]) {
       const choose = async () => {
@@ -106,7 +113,7 @@ export function connectStyleImages(
         say("Subiendo la imagen…");
         let result: SavedImage;
         try {
-          result = await saveImage(file);
+          result = await saveImage(file, idsBesides(target));
         } catch {
           result = {
             ok: false,

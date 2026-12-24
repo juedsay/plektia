@@ -176,6 +176,18 @@ describe("imágenes de fondo contra Supabase local", () => {
     expect(await filesOf(ownerClient, OWNER_ID)).toEqual([]);
   });
 
+  it("llena, la cuenta común reemplaza la más vieja sin usar, también con subidas a la vez", async () => {
+    const upload = (suffix: number) =>
+      uploadStyleImage(member)({ id: imageId(suffix) }, pairOf(SMALL, LARGE));
+    for (let suffix = 1; suffix <= 6; suffix++) expect((await upload(suffix)).ok).toBe(true);
+    const ids = async () => (await member.images.listOwn()).map(({ id }) => id).sort();
+    expect(await ids()).toEqual([2, 3, 4, 5, 6].map(imageId));
+    expect(await filesOf(memberClient, MEMBER_ID)).toHaveLength(10);
+
+    await Promise.all([upload(7), upload(8), upload(9)]);
+    expect((await ids()).length).toBeLessThanOrEqual(5);
+  });
+
   it("descartarla y usarla a la vez: gana uno solo, y nunca queda un estilo con una descartada", async () => {
     for (let round = 0; round < 8; round++) {
       const id = imageId(100 + round);

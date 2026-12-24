@@ -1,7 +1,7 @@
 import type { WriteError } from "@/application/ports/link-repository";
 import type { StyleImage, StyleImageRepository } from "@/application/ports/style-image-repository";
 import { err, ok, type Result } from "@/domain/result";
-import { STYLE_IMAGE_LIMIT, type StyleImageFormat } from "@/domain/style-image";
+import { STYLE_IMAGE_LIMITS, type StyleImageFormat } from "@/domain/style-image";
 
 export const IMAGE_OWNER_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -35,7 +35,8 @@ export class InMemoryStyleImageRepository implements StyleImageRepository {
       this.registeredByConcurrentRequest = null;
     }
     if (this.images.some((image) => image.id === id)) return Promise.resolve(err("conflict"));
-    if (this.images.length >= STYLE_IMAGE_LIMIT) return Promise.resolve(err("limit_reached"));
+    if (this.images.length >= STYLE_IMAGE_LIMITS.member)
+      return Promise.resolve(err("limit_reached"));
     return Promise.resolve(ok(this.add(id, { format })));
   }
 
