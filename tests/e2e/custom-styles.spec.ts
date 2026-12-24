@@ -24,6 +24,16 @@ test.use({
 async function violations(page: Page) {
   // La vista previa se mide aparte (es la página pública): sus landmarks
   // repetirían los del panel, y acá puede tener poco contraste a propósito.
+  // "Guardado" entra y se va con un fundido: a la mitad, su contraste no es el real.
+  // Lo que está entrando se termina, y lo que todavía no empezó a irse se queda.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const { delay = 0, endTime } = animation.effect?.getComputedTiming() ?? {};
+      if (endTime === Infinity) continue;
+      if (Number(animation.currentTime ?? 0) < delay) animation.pause();
+      else animation.finish();
+    }
+  });
   const results = await new AxeBuilder({ page })
     .exclude("[data-preview-frame]")
     .withTags(["wcag2a", "wcag2aa", "wcag2aaa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
