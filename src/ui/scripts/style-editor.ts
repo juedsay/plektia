@@ -10,7 +10,6 @@
 // - las imágenes de fondo se suben al elegirlas (style-images.ts).
 import {
   contrastReport,
-  minimumVeil,
   readHex,
   STYLE_COLOR_NAMES,
   STYLE_MODES,
@@ -233,8 +232,6 @@ export function connectStyleEditor(
   }
   const showImages = connectStyleImages(form, {
     saveImage: options.saveImage,
-    initialVeil: (area) =>
-      minimumVeil(currentColors(), areaOf(currentBackgrounds(), area)?.color ?? null),
     onDarkImage: () => {
       if (editedMode() !== "dark") tabs.get("dark")?.click();
     },

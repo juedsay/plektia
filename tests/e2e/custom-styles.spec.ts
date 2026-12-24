@@ -645,8 +645,10 @@ test("fondo con imagen: se sube, se ve antes de guardar y en público, y al saca
     await main.setInputFiles(png("foto.png", realPng(2000, 1200)));
     await expect(backgrounds.getByText(/^Imagen lista/)).toBeVisible();
     const veil = backgrounds.getByRole("slider", { name: /^Velo/ });
-    const initialVeil = Number(await veil.inputValue());
-    expect(initialVeil).toBeGreaterThan(50);
+    // Arranca en 80: la imagen se nota, y el aviso dice con cuánto se lee sobre cualquiera.
+    await expect(veil).toHaveValue("80");
+    const warning = backgrounds.getByText(/puede costar leer los textos/);
+    const recommendedVeil = /Con el velo en (\d+) %/.exec(await warning.innerText())?.[1] ?? "";
     const preview = page.frameLocator("iframe[data-preview-frame]");
     await expect(preview.locator('.zone-fill[data-zone="page"]')).toHaveCSS(
       "background-image",
@@ -657,7 +659,7 @@ test("fondo con imagen: se sube, se ve antes de guardar y en público, y al saca
     // Con poco velo avisa, y deja guardar.
     await veil.fill("30");
     await expect(backgrounds.getByText(/puede costar leer los textos/)).toBeVisible();
-    await veil.fill(String(initialVeil));
+    await veil.fill(recommendedVeil);
     await expect(backgrounds.getByText(/puede costar leer los textos/)).toBeHidden();
     await page.setViewportSize({ width: 360, height: 740 });
     expect(await violations(page)).toEqual([]);

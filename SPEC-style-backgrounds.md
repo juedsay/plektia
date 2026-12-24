@@ -48,8 +48,11 @@
 ### Contraste con imagen
 
 No se analiza la foto: se calcula el **peor caso**, un píxel blanco o negro detrás del velo. Si el
-texto llega a 7:1 así, cumple con cualquier imagen. El velo inicial es el menor que lo logra. Por
+texto llega a 7:1 así, cumple con cualquier imagen. El menor que lo logra es el recomendado. Por
 debajo, el editor avisa "según la imagen, puede costar leerlo" y el estilo queda "Contraste bajo".
+
+El velo arranca en **80 %** (decidido el 2026-12-24). El recomendado da entre 95 y 99 % con los
+colores de las plantillas, y con eso la imagen casi no se ve.
 
 `meets_aaa` lo sigue calculando la base, con la misma cuenta que el dominio.
 
@@ -117,7 +120,7 @@ Además, "avatares y vistas previas" pasa a "avatares, vistas previas y fondos".
 2. Se ven fondos distintos en el encabezado, el cuerpo y el pie, en claro y en oscuro, en el celular
    y en escritorio.
 3. Todo cambio se ve en la vista previa antes de guardar.
-4. Con el velo inicial, axe no encuentra violaciones AAA; con el velo bajo, avisa y guarda.
+4. Con el velo recomendado, axe no encuentra violaciones AAA; con el velo bajo, avisa y guarda.
 5. Un SVG, un archivo renombrado, uno con metadatos o uno pesado se rechazan. Otra cuenta no puede
    usar, subir ni borrar imágenes ajenas.
 6. Lighthouse dentro del presupuesto (LCP ≤ 1800 ms) con una imagen de fondo en el seed.
