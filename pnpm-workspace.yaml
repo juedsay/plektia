@@ -50,7 +50,7 @@ overrides:
   # Parche de seguridad (GHSA-37g9-w4hg-h9qr, agotamiento de memoria por pongs):
   # solo herramientas de desarrollo (miniflare, wrangler, lighthouse). 8.23.0 y
   # 7.5.14, del 2026-11-12: cumplen las dos semanas. Diff auditado.
-  "ws@^8": 8.23.0
+  "ws@^8": 8.23.4
   "ws@^7": 7.5.14
   # Parches de seguridad (GHSA-wp8c-jm64-5g84 en parse5; GHSA-42h4-gpjh-8xhf y
   # GHSA-67qx-9g9r-35qr en domutils: agotamiento de CPU y memoria). parse5 llega
