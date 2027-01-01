@@ -178,7 +178,7 @@ overrides:
   fast-uri: 3.1.9
   cross-spawn@^7: 7.1.2
   ws@^8: 8.23.0
-  ws@^7: 7.5.14
+  ws@^7: 7.5.16
   parse5@^8: 8.1.1
   domutils@^3: 4.1.2
 
@@ -4261,8 +4261,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@7.5.14:
-    resolution: {integrity: sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug==}
+  ws@7.5.16:
+    resolution: {integrity: sha512-8CbXTtQSYrAg8TnuSFQ6ZDRN/hNd5hgzFIaB5M+qintUkMQdDJZ0tfKFUP7J4ZMpv4QKhSohzr+DJvxOJx75PQ==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -7023,7 +7023,7 @@ snapshots:
       third-party-web: 0.30.0
       tldts-icann: 7.4.19
       web-features: 3.43.0
-      ws: 7.5.14
+      ws: 7.5.16
       yargs: 17.7.3
       yargs-parser: 21.1.1
     transitivePeerDependencies:
@@ -8174,7 +8174,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@7.5.14: {}
+  ws@7.5.16: {}
 
   ws@8.23.0: {}
 
