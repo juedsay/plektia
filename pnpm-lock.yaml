@@ -177,7 +177,7 @@ overrides:
   undici@^8: 8.12.2
   fast-uri: 3.1.9
   cross-spawn@^7: 7.1.2
-  ws@^8: 8.23.0
+  ws@^8: 8.23.4
   ws@^7: 7.5.14
   parse5@^8: 8.1.1
   domutils@^3: 4.1.2
@@ -4273,8 +4273,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4807,7 +4807,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       vite: 8.3.8(@types/node@24.19.1)(esbuild@0.28.2)(yaml@2.9.1)
       wrangler: 4.170.0(@types/node@24.19.1)(vitest@5.0.3)
-      ws: 8.23.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -7169,7 +7169,7 @@ snapshots:
       sharp: 0.35.5(@types/node@24.19.1)
       undici: 7.30.3
       workerd: 1.20261123.1
-      ws: 8.23.0
+      ws: 8.23.4
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
       - '@types/node'
@@ -7182,7 +7182,7 @@ snapshots:
       sharp: 0.35.5(@types/node@24.19.1)
       undici: 7.30.3
       workerd: 1.20261129.1
-      ws: 8.23.0
+      ws: 8.23.4
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
       - '@types/node'
@@ -7389,7 +7389,7 @@ snapshots:
       devtools-protocol: 0.0.1696802
       typed-query-selector: 2.12.3
       webdriver-bidi-protocol: 1.0.1
-      ws: 8.23.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - proxy-agent
@@ -8176,7 +8176,7 @@ snapshots:
 
   ws@7.5.14: {}
 
-  ws@8.23.0: {}
+  ws@8.23.4: {}
 
   xdg-basedir@5.1.0: {}
 
